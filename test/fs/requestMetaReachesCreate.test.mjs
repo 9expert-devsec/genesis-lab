@@ -13,6 +13,7 @@ import RegisterPublic from '@/models/RegisterPublic';
 import MasterclassBatch from '@/models/MasterclassBatch';
 import MasterclassCourse from '@/models/MasterclassCourse';
 import MasterclassRegistration from '@/models/MasterclassRegistration';
+import RateLimitCounter from '@/models/RateLimitCounter';
 import { clearHeaders, setHeaders } from '../stub-next-headers.mjs';
 
 /**
@@ -184,8 +185,12 @@ test('masterclass: the route records the request headers and warns once, without
         [MasterclassBatch, 'findById', () => lean({ _id: 'b1', course_id: 'c1', status: 'open', price_normal: 1000, batch_no: 1, dates: [] })],
         [MasterclassCourse, 'findById', () => lean({ _id: 'c1', title_th: 'Masterclass' })],
         [MasterclassRegistration, 'create', async (doc) => { handed = doc; return { _id: '6500000000000000000000ab', ...doc }; }],
+        // Security round 2: the shared rate limiter's counter, never a real write.
+        [RateLimitCounter, 'findOneAndUpdate', async () => ({ count: 1 })],
       ],
       () => masterclassRegister({
+        // Security round 2: the route refuses a non-JSON content-type (415).
+        headers: new Headers({ 'content-type': 'application/json' }),
         json: async () => ({
           batchId: 'b1',
           coordinator: { firstName: 'ก', lastName: 'ข', email: 'victim@example.com', phone: '0812345678' },

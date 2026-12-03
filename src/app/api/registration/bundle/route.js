@@ -39,6 +39,9 @@ import { wantsBundlePreview } from '@/lib/registration/bundlePreview';
 import { resolveBundlePreviewPage } from '@/lib/registration/bundlePreviewGate';
 import { formatBaht } from '@/lib/utils';
 import { refNo } from '@/lib/refNo';
+import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
+import { registrationLimits } from '@/lib/security/rateLimitStore';
+import { HONEYPOT_FIELD, abuseFlagsField, isHoneypotFilled } from '@/lib/security/honeypot';
 
 /**
  * ONE BUNDLE QUOTATION REQUEST → N REGISTRATION ROWS, ATOMICALLY.
@@ -121,6 +124,10 @@ async function writeLegsAtomically(orderedLegs) {
 }
 
 export async function POST(req) {
+  // Cross-site guard, BEFORE the body is read (lib/security/publicRequestGuard.js).
+  const guardStatus = publicRequestRefusal(req.headers);
+  if (guardStatus) return NextResponse.json(GENERIC_REFUSAL, { status: guardStatus });
+
   const body = await req.json().catch(() => null);
   const parsed = bundleRegistrationSchema.safeParse(body);
 
@@ -132,6 +139,10 @@ export async function POST(req) {
   }
 
   const data = parsed.data;
+
+  const limit = await registrationLimits({ route: 'bundle', headers: req.headers, email: data.coordinator?.email });
+  if (!limit.allowed) return NextResponse.json(GENERIC_REFUSAL, { status: 429 });
+  const honeypot = data[HONEYPOT_FIELD];
 
   /**
    * ── PREVIEW MODE, DECIDED ONCE AND IN ONE PLACE ───────────────────────
@@ -368,7 +379,9 @@ export async function POST(req) {
   });
   if (!built.ok) return refusal('unresolved_items');
 
-  const orderedLegs = orderLegsMarkerLast(built.legs, requestId);
+  // Filled honeypot → every leg saved as normal and flagged; no customer email below.
+  const flags = abuseFlagsField(honeypot);
+  const orderedLegs = orderLegsMarkerLast(built.legs.map((leg) => ({ ...leg, ...flags })), requestId);
 
   await dbConnect();
 
@@ -499,6 +512,7 @@ export async function POST(req) {
       // branch, and it is the only thing that applies the แขวง/เขต prefixes.
       // Hand-rolling this is what put a prefix-less address on customer mail.
       invoiceAddress: formatBillingAddress(data.invoice),
+      suppressCustomer: isHoneypotFilled(honeypot),
     });
   } catch (err) {
     console.error(

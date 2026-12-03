@@ -1,5 +1,7 @@
 import { sendTemplateEmail } from '@/lib/email/postmark';
 import { resolveRecipients } from '@/lib/email/recipients';
+import { recipientsFor } from '@/lib/email/staffOnlyRecipients';
+import { HONEYPOT_FLAG } from '@/lib/security/honeypot';
 import { buildCareerPathRegistrationModel } from '@/lib/email/models/careerPathRegistrationModel';
 import { getCareerPathForRegistration } from '@/lib/actions/career-paths';
 
@@ -73,14 +75,21 @@ export async function sendCareerPathRegistrationEmail(registration) {
     }
 
     const coverImage = await resolveCoverImage(registration?.careerSlug);
-    const { cc, bcc } = resolveRecipients('careerpath', { kind: 'quote' });
+    // Honeypot-flagged (security round 2, read off the stored registration):
+    // no customer copy; the CC/BCC staff copy is addressed to staff directly.
+    const routed = recipientsFor({
+      to,
+      ...resolveRecipients('careerpath', { kind: 'quote' }),
+      suppressCustomer: Array.isArray(registration?.abuseFlags) && registration.abuseFlags.includes(HONEYPOT_FLAG),
+    });
+    if (!routed) return { sent: false, reason: 'honeypot_no_staff_copy' };
 
     // SUBJECT COMES FROM THE POSTMARK TEMPLATE — deliberately no subject string
     // here, and no fallback body that would need one.
     const result = await sendTemplateEmail({
-      to,
-      cc,
-      bcc,
+      to: routed.to,
+      cc: routed.cc,
+      bcc: routed.bcc,
       templateAlias: alias,
       templateModel: buildCareerPathRegistrationModel({ registration, coverImage }),
     });

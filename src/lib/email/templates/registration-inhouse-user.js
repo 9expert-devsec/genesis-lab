@@ -1,4 +1,5 @@
 import { monthLongLabel } from '@/lib/schedule/monthWindow';
+import { esc } from '@/lib/email/escapeHtml';
 
 /**
  * Confirmation email sent to the prospect who submitted the In-house
@@ -63,9 +64,9 @@ export function inhouseUserConfirmationEmail({
           </tr>
           <tr>
             <td style="padding: 40px;">
-              <h2 style="margin: 0 0 16px; font-size: 20px;">เรียนคุณ ${contactFirstName}</h2>
+              <h2 style="margin: 0 0 16px; font-size: 20px;">เรียนคุณ ${esc(contactFirstName)}</h2>
               <p style="margin: 0 0 20px; font-size: 16px; line-height: 1.7;">
-                ขอบคุณสำหรับการส่งคำขอใบเสนอราคาอบรมแบบ In-house ของ <strong>${companyName}</strong>
+                ขอบคุณสำหรับการส่งคำขอใบเสนอราคาอบรมแบบ In-house ของ <strong>${esc(companyName)}</strong>
                 ทีมขายจะติดต่อกลับภายใน 1-2 วันทำการพร้อมใบเสนอราคา
               </p>
 
@@ -76,7 +77,7 @@ export function inhouseUserConfirmationEmail({
                     <p style="margin: 0 0 16px; font-size: 18px; font-weight: 700; color: #2486FF;">${referenceNumber}</p>
 
                     <p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">บริษัท / องค์กร</p>
-                    <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600;">${companyName}</p>
+                    <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600;">${esc(companyName)}</p>
 
                     <p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">จำนวนผู้เข้าอบรม (โดยประมาณ)</p>
                     <p style="margin: 0 0 12px; font-size: 14px;">${data.participantsCount} ท่าน</p>
@@ -95,7 +96,7 @@ export function inhouseUserConfirmationEmail({
                 <tr>
                   <td>
                     <p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">ที่อยู่สำหรับออกใบเสนอราคา</p>
-                    <p style="margin: 0; font-size: 14px; line-height: 1.6;">${quotationAddress}</p>
+                    <p style="margin: 0; font-size: 14px; line-height: 1.6;">${esc(quotationAddress)}</p>
                   </td>
                 </tr>
               </table>` : ''}

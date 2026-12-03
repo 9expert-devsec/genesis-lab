@@ -6,6 +6,8 @@ import { buildEmailLicenseModel } from "@/lib/email/buildLicenseModel";
 // Aliased: this module already uses `refNo` as a local const name.
 import { refNo as makeRefNo } from "@/lib/refNo";
 import { buildPrepModel } from "@/lib/email/buildPrepModel";
+import { recipientsFor } from "@/lib/email/staffOnlyRecipients";
+import { HONEYPOT_FLAG } from "@/lib/security/honeypot";
 
 // ── Helpers (copied inline from src/lib/masterclass/send-receipt.js) ──────────
 
@@ -316,14 +318,23 @@ export async function sendMasterclassQuoteConfirmation(doc, referenceNumber) {
     has_license_options: courseDoc?.license_options?.enabled,
   }));
 
+  // Honeypot-flagged (security round 2): no customer copy; the CC/BCC staff
+  // copy goes to staff directly, and the admin mail below is unchanged.
+  const quoteTo = recipientsFor({
+    to: recipient.to,
+    cc,
+    bcc,
+    suppressCustomer: Array.isArray(doc.abuseFlags) && doc.abuseFlags.includes(HONEYPOT_FLAG),
+  });
+
   await Promise.allSettled([
-    sendTemplateEmail({
-      to: recipient.to,
-      cc,
-      bcc,
-      templateAlias: alias,
-      templateModel,
-    }),
+    quoteTo
+      ? sendTemplateEmail({
+          ...quoteTo,
+          templateAlias: alias,
+          templateModel,
+        })
+      : Promise.resolve(),
     adminEmail
       ? sendEmail({
           to: adminEmail,

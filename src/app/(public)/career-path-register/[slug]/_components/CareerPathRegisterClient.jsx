@@ -90,6 +90,7 @@ import {
   thaiListParts,
   PREREQUISITE_LOCK_TEXT,
 } from '@/lib/career-paths/prerequisiteOrder';
+import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -962,7 +963,7 @@ export function CareerPathRegisterClient({
         note: formData.note,
       };
 
-      const res = await createCareerPathRegistration(withAttribution(payload));
+      const res = await createCareerPathRegistration(withAttribution({ ...payload, ...readHoneypot() }));
       if (res?.ok) {
         trackRegisterCareerPath({
           registrationId: res.id,
@@ -1002,6 +1003,8 @@ export function CareerPathRegisterClient({
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 lg:px-6">
+      {/* Honeypot (security round 2): invisible, unreachable, read on submit. */}
+      <HoneypotField />
       {/* Banner is the first thing the visitor sees. When the admin
           hasn't uploaded one, fall back to a plain title so the page
           still has a recognisable header. */}

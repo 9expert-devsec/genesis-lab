@@ -9,10 +9,16 @@ import { refNo } from '@/lib/refNo';
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo. Public masterclass pages are ISR; a paid seat must bust them.
 import { revalidateMasterclassPublic } from '@/lib/masterclass/revalidatePublic';
+import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
+import { registrationLimits } from '@/lib/security/rateLimitStore';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
+  // Cross-site guard, BEFORE the body is read (lib/security/publicRequestGuard.js).
+  const refusal = publicRequestRefusal(req.headers);
+  if (refusal) return NextResponse.json(GENERIC_REFUSAL, { status: refusal });
+
   let body;
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: 'invalid_json' }, { status: 400 }); }
@@ -21,6 +27,11 @@ export async function POST(req) {
   if (!registrationId || !paymentMethod) {
     return NextResponse.json({ error: 'missing_fields' }, { status: 400 });
   }
+
+  // Per-IP limit (this payload carries no email; the registration it charges
+  // was already counted per email at /api/masterclass/register).
+  const limit = await registrationLimits({ route: 'masterclass_charge', headers: req.headers, email: null });
+  if (!limit.allowed) return NextResponse.json(GENERIC_REFUSAL, { status: 429 });
   if (paymentMethod !== 'credit_card' && paymentMethod !== 'promptpay') {
     return NextResponse.json({ error: 'invalid_method' }, { status: 400 });
   }

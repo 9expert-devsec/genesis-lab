@@ -39,6 +39,7 @@ import { Step2MobileBar } from "@/components/payment/Step2MobileBar";
 import { TermsModal } from "@/components/payment/TermsModal";
 import { trackPurchase, trackFormSubmitLead } from "@/lib/analytics/conversions";
 import { withAttribution } from "@/lib/attribution/attributionStore";
+import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
 
 const STORAGE_KEY = "masterclass-register-v1";
 // Each step is its own route, so the success result has to survive the
@@ -1110,7 +1111,7 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
     const res = await fetch("/api/masterclass/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(withAttribution(payload)),
+      body: JSON.stringify(withAttribution({ ...payload, ...readHoneypot() })),
     });
     const data = await res.json();
     if (!res.ok || !data.ok) {
@@ -1414,6 +1415,8 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
 
   return (
     <>
+      {/* Honeypot (security round 2): invisible, unreachable, read on submit. */}
+      <HoneypotField />
       <TermsModal
         open={termsModalOpen}
         onClose={() => setTermsModalOpen(false)}

@@ -1,4 +1,7 @@
 import { z } from 'zod';
+// ADDED beside the statement above rather than folded into it — the standing
+// rule in this repo. The honeypot key (security round 2).
+import { HONEYPOT_FIELD } from '@/lib/security/honeypot';
 import {
   attendeeSchema,
   consentSchema,
@@ -70,6 +73,9 @@ import {
  */
 export const bundleRegistrationSchema = z
   .object({
+    // Honeypot (lib/security/honeypot.js) — accepted as anything, never shown.
+    [HONEYPOT_FIELD]: z.unknown().optional(),
+
     // The pair. Present so the SUBMIT re-resolves rather than trusting a
     // session or a hidden field — a round can roll off between opening the
     // form and sending it, and the guard is run again on the way in.

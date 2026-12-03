@@ -27,6 +27,7 @@ import { isTransfer, resolveSubmittedPicks } from '@/lib/career-paths/prerequisi
 import { careerPathCreatePayload } from '@/lib/registration/careerPathPayload';
 import { headers } from 'next/headers';
 import { requestMetaFor } from '@/lib/registration/requestMeta';
+import { registrationLimits } from '@/lib/security/rateLimitStore';
 
 const ADMIN_PATH = '/admin/career-path-registrations';
 
@@ -90,6 +91,11 @@ async function refusePicks(data) {
 }
 
 export async function createCareerPathRegistration(data) {
+  // Shared rate limit (per IP, per contact email) — the same limiter as the
+  // registration routes. Refused WITHOUT an error string, so the client shows
+  // its own existing generic 'ส่งข้อมูลไม่สำเร็จ' — a customer sees nothing new.
+  const limit = await registrationLimits({ route: 'career_path', headers: await headers(), email: data?.contactEmail });
+  if (!limit.allowed) return { ok: false };
   await dbConnect();
   const resolved = await refusePicks(data);
   if (resolved.error) return { ok: false, error: resolved.error };

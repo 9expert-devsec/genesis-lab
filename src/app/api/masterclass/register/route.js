@@ -10,6 +10,10 @@ import { headers }           from 'next/headers';
 import { refNo } from '@/lib/refNo';
 import { attributionField } from '@/lib/attribution/attribution';
 import { requestMetaField, requestMetaFor } from '@/lib/registration/requestMeta';
+import { masterclassRegisterSchema } from '@/lib/schemas/register-masterclass';
+import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
+import { registrationLimits } from '@/lib/security/rateLimitStore';
+import { HONEYPOT_FIELD, abuseFlagsField, isHoneypotFilled } from '@/lib/security/honeypot';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,9 +23,19 @@ async function getClientIp() {
 }
 
 export async function POST(req) {
-  let body;
-  try { body = await req.json(); }
+  // Cross-site guard, BEFORE the body is read (lib/security/publicRequestGuard.js).
+  const refusal = publicRequestRefusal(req.headers);
+  if (refusal) return NextResponse.json(GENERIC_REFUSAL, { status: refusal });
+
+  let raw;
+  try { raw = await req.json(); }
   catch { return NextResponse.json({ error: 'invalid_json' }, { status: 400 }); }
+
+  // Allow-list: only the keys the client sends today survive (strip mode).
+  // Every value is z.any(), so this never adds a refusal — see the schema.
+  const parsed = masterclassRegisterSchema.safeParse(raw ?? {});
+  if (!parsed.success) return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  const body = parsed.data;
 
   // Required fields
   const {
@@ -30,12 +44,16 @@ export async function POST(req) {
     license_scope, license_per_attendee,
     request_invoice, invoice, consent, notes,
     method: paymentMethod,
-  } = body ?? {};
+    [HONEYPOT_FIELD]: honeypot,
+  } = body;
 
   const primaryEmail = coordinator?.email || attendee?.email;
   if (!batchId || !primaryEmail) {
     return NextResponse.json({ error: 'missing_required_fields' }, { status: 400 });
   }
+
+  const limit = await registrationLimits({ route: 'masterclass', headers: req.headers, email: primaryEmail });
+  if (!limit.allowed) return NextResponse.json(GENERIC_REFUSAL, { status: 429 });
 
   try {
     await dbConnect();
@@ -122,6 +140,8 @@ export async function POST(req) {
       ipAddress,
       ...attributionField(body?.attribution),
       ...requestMetaField(requestMeta),
+      // Filled honeypot → saved as normal, flagged, and no customer email below.
+      ...abuseFlagsField(honeypot),
     });
 
     const referenceNumber = refNo(reg._id);

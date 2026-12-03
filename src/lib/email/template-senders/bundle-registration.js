@@ -3,6 +3,7 @@ import { bundleConfirmationEmail } from '@/lib/email/templates/registration-bund
 import { buildBundleRegistrationModel } from '@/lib/email/models/bundleRegistrationModel';
 import { decideSendPlan } from '@/lib/email/sendPlan';
 import { resolveRecipients } from '@/lib/email/recipients';
+import { recipientsFor } from '@/lib/email/staffOnlyRecipients';
 import { scheduleTypeLabel } from '@/lib/email/models/labels';
 
 /**
@@ -71,10 +72,18 @@ export async function sendBundleRegistrationEmail({
   attendees = [],
   invoiceCountry = 'TH',
   invoiceAddress = '',
+  // Honeypot-flagged submission (security round 2): no customer copy; the
+  // CC/BCC staff copy is addressed to staff directly. See staffOnlyRecipients.
+  suppressCustomer = false,
 }) {
   const alias = process.env.POSTMARK_TEMPLATE_ALIAS_REG_BUNDLE;
-  const to = data.coordinator.email;
-  const { cc, bcc } = resolveRecipients('bundle', { kind: 'quote' });
+  const routed = recipientsFor({
+    to: data.coordinator.email,
+    ...resolveRecipients('bundle', { kind: 'quote' }),
+    suppressCustomer,
+  });
+  if (!routed) return { ok: true, via: 'none', reason: 'honeypot_no_staff_copy' };
+  const { to, cc, bcc } = routed;
 
   // SUBJECT COMES FROM THE POSTMARK TEMPLATE on this path — deliberately no
   // subject string here. The fallback below carries the one the HTML needs.

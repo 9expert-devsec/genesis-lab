@@ -10,14 +10,24 @@ import { toSatang } from '@/lib/pricing';
 import RegisterPublic from '@/models/RegisterPublic';
 import { refNo } from '@/lib/refNo';
 import { requestMetaFor } from '@/lib/registration/requestMeta';
+import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
+import { registrationLimits } from '@/lib/security/rateLimitStore';
+import { HONEYPOT_FIELD, abuseFlagsField } from '@/lib/security/honeypot';
 
 export async function POST(req) {
+  // Cross-site guard, BEFORE the body is read (lib/security/publicRequestGuard.js).
+  const refusal = publicRequestRefusal(req.headers);
+  if (refusal) return NextResponse.json(GENERIC_REFUSAL, { status: refusal });
+
   const body = await req.json().catch(() => null);
   const parsed = publicRegistrationSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'validation', issues: parsed.error.issues }, { status: 400 });
   }
   const data = parsed.data;
+
+  const limit = await registrationLimits({ route: 'public_charge', headers: req.headers, email: data.coordinator?.email });
+  if (!limit.allowed) return NextResponse.json(GENERIC_REFUSAL, { status: 429 });
 
   if (data.paymentMethod !== 'credit_card' && data.paymentMethod !== 'promptpay') {
     return NextResponse.json({ error: 'invalid_method' }, { status: 400 });
@@ -80,6 +90,8 @@ export async function POST(req) {
     ipAddress,
     // The raw body field; the zod schema does not carry it.
     attribution: body?.attribution,
+    // Flag only: the paid receipt is still sent (money moved).
+    abuseFlags: abuseFlagsField(data[HONEYPOT_FIELD]),
     requestMeta,
     supersedesRegistrationId,
   });
