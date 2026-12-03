@@ -1,17 +1,22 @@
 import { NextResponse } from 'next/server';
 import { dbConnect } from '@/lib/db/connect';
 import MasterclassRegistration from '@/models/MasterclassRegistration';
+import { getActiveSession } from '@/lib/auth/assertActiveAdmin';
+import { canUsePaymentTestRoute, isPaymentTestEnv } from '@/lib/registration/paymentTestGate';
 
 /**
  * Dev-only endpoint to force a Masterclass registration to 'paid'
  * and trigger the receipt email — for testing Postmark locally without Omise.
  *
- * Requires PAYMENT_TEST_MODE=true in .env.local to activate.
+ * 404 unless ALL hold (lib/registration/paymentTestGate.js): PAYMENT_TEST_MODE
+ * =true, not the production deployment, an Omise TEST secret key (skey_test_),
+ * and an active admin session.
  * Usage: POST /api/masterclass/dev-mark-paid  { "id": "<registrationId>" }
  */
 export async function POST(req) {
-  if (process.env.PAYMENT_TEST_MODE !== 'true') {
-    return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const session = isPaymentTestEnv(process.env) ? await getActiveSession() : null;
+  if (!canUsePaymentTestRoute({ env: process.env, session })) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
 
   const { id } = await req.json().catch(() => ({}));

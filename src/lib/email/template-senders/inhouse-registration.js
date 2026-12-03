@@ -3,6 +3,7 @@ import { inhouseUserConfirmationEmail } from '@/lib/email/templates/registration
 import { buildInhouseRegistrationModel } from '@/lib/email/models/inhouseRegistrationModel';
 import { decideSendPlan } from '@/lib/email/sendPlan';
 import { resolveRecipients } from '@/lib/email/recipients';
+import { recipientsFor } from '@/lib/email/staffOnlyRecipients';
 
 /**
  * ONE email: the in-house enquiry acknowledgement, to the person who submitted
@@ -48,10 +49,18 @@ export async function sendInhouseRegistrationEmails({
   // model falls back from an empty title to the course code.
   courseImage = '',
   courseName = '',
+  // Honeypot-flagged submission (security round 2): no customer copy; the
+  // CC/BCC staff copy is addressed to staff directly. See staffOnlyRecipients.
+  suppressCustomer = false,
 }) {
   const alias = process.env.POSTMARK_TEMPLATE_ALIAS_INHOUSE_USER;
-  const to = data.contactEmail;
-  const { cc, bcc } = resolveRecipients('inhouse', { kind: 'quote' });
+  const routed = recipientsFor({
+    to: data.contactEmail,
+    ...resolveRecipients('inhouse', { kind: 'quote' }),
+    suppressCustomer,
+  });
+  if (!routed) return { ok: true, via: 'none', reason: 'honeypot_no_staff_copy' };
+  const { to, cc, bcc } = routed;
 
   // SUBJECT COMES FROM THE POSTMARK TEMPLATE on this path.
   const templateResult = alias

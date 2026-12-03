@@ -1,6 +1,7 @@
 import { formatInvoiceBranchLabel } from '@/lib/registration/branchLabel';
 import { orNotSpecified } from '@/lib/orNotSpecified';
 import { scheduleTypeLabel } from '@/lib/email/models/labels';
+import { esc } from '@/lib/email/escapeHtml';
 /**
  * Email to the user confirming their registration was received.
  * Returns { html, text } — the caller decides which to send.
@@ -61,10 +62,10 @@ export function userConfirmationEmail({
                         <tr style="background: ${i % 2 === 0 ? '#ffffff' : '#f8fafd'};">
                           <td style="padding: 8px; border: 1px solid #e2e8f0; color: #6b7280;">${i + 1}</td>
                           <td style="padding: 8px; border: 1px solid #e2e8f0; font-weight: ${i === 0 && coordinatorIsAttending ? '600' : '400'};">
-                            ${a.firstName} ${a.lastName}${i === 0 && coordinatorIsAttending ? ' <span style="color:#6b7280;font-size:11px;">(ผู้ประสานงาน)</span>' : ''}
+                            ${esc(a.firstName)} ${esc(a.lastName)}${i === 0 && coordinatorIsAttending ? ' <span style="color:#6b7280;font-size:11px;">(ผู้ประสานงาน)</span>' : ''}
                           </td>
-                          <td style="padding: 8px; border: 1px solid #e2e8f0;">${orNotSpecified(a.email)}</td>
-                          <td style="padding: 8px; border: 1px solid #e2e8f0;">${orNotSpecified(a.phone)}</td>
+                          <td style="padding: 8px; border: 1px solid #e2e8f0;">${esc(orNotSpecified(a.email))}</td>
+                          <td style="padding: 8px; border: 1px solid #e2e8f0;">${esc(orNotSpecified(a.phone))}</td>
                         </tr>`).join('')}
                       </tbody>
                     </table>
@@ -110,7 +111,7 @@ export function userConfirmationEmail({
           </tr>
           <tr>
             <td style="padding: 40px;">
-              <h2 style="margin: 0 0 16px; font-size: 20px;">เรียนคุณ ${firstName}</h2>
+              <h2 style="margin: 0 0 16px; font-size: 20px;">เรียนคุณ ${esc(firstName)}</h2>
               <p style="margin: 0 0 20px; font-size: 16px; line-height: 1.7;">
                 ขอบคุณสำหรับการสมัครเข้าร่วมการอบรมกับ 9Expert Training เราได้รับข้อมูลของคุณเรียบร้อยแล้ว
               </p>
@@ -140,10 +141,10 @@ export function userConfirmationEmail({
                     <p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">ประเภท</p>
                     <p style="margin: 0 0 10px; font-size: 14px;">${invoiceTypeThai} · ${invoiceCountryLabel}</p>
                     <p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">${invoice?.type === 'corporate' ? 'ชื่อบริษัท' : 'ชื่อ-นามสกุล'}</p>
-                    <p style="margin: 0 0 10px; font-size: 14px;">${invoiceNameLine}</p>
-                    ${invoiceBranchLabel ? `<p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">สาขา</p><p style="margin: 0 0 10px; font-size: 14px;">${invoiceBranchLabel}</p>` : ''}
-                    ${invoice?.taxId ? `<p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">เลขประจำตัวผู้เสียภาษี</p><p style="margin: 0 0 10px; font-size: 14px;">${invoice.taxId}</p>` : ''}
-                    ${invoiceAddress ? `<p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">ที่อยู่</p><p style="margin: 0; font-size: 14px; line-height: 1.6;">${invoiceAddress}</p>` : ''}
+                    <p style="margin: 0 0 10px; font-size: 14px;">${esc(invoiceNameLine)}</p>
+                    ${invoiceBranchLabel ? `<p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">สาขา</p><p style="margin: 0 0 10px; font-size: 14px;">${esc(invoiceBranchLabel)}</p>` : ''}
+                    ${invoice?.taxId ? `<p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">เลขประจำตัวผู้เสียภาษี</p><p style="margin: 0 0 10px; font-size: 14px;">${esc(invoice.taxId)}</p>` : ''}
+                    ${invoiceAddress ? `<p style="margin: 0 0 4px; font-size: 13px; color: #6b7280;">ที่อยู่</p><p style="margin: 0; font-size: 14px; line-height: 1.6;">${esc(invoiceAddress)}</p>` : ''}
                   </td>
                 </tr>
               </table>

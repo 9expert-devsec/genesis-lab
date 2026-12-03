@@ -647,6 +647,11 @@ const RegisterPublicSchema = new mongoose.Schema(
     // The request headers it arrived with, server-captured for fraud
     // investigation. See requestMetaSchema.js.
     requestMeta: { type: RequestMetaSchema },
+    // Abuse markers set by the server at create (security round 2). Today only
+    // 'honeypot' (lib/security/honeypot.js): the hidden field was filled, the
+    // record was saved as normal and the customer email was not sent. Absent on
+    // a normal record — no default, so nothing is written for real customers.
+    abuseFlags: { type: [String], default: undefined },
 
     /**
      * ══ CARRIED ACROSS FROM DRUPAL, OR NOT. `null` IS "NOT IMPORTED". ═══════

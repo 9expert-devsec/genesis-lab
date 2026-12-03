@@ -33,8 +33,10 @@
 
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { checkRateLimit, rateLimitKeyFrom } from '@/lib/chat/rateLimit';
 import { MAX_HISTORY_CHARS, MAX_HISTORY_TURNS, MAX_MESSAGE_CHARS } from '@/lib/chat/limits';
+import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
+import { chatLimit } from '@/lib/security/rateLimitStore';
+import { RATE_LIMITS } from '@/lib/security/rateLimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -195,6 +197,13 @@ function upstreamUrl() {
 }
 
 export async function POST(req) {
+  // Cross-site guard, BEFORE the body is read (lib/security/publicRequestGuard.js):
+  // another site can no longer spend LLM tokens with a text/plain POST.
+  const guardStatus = publicRequestRefusal(req.headers);
+  if (guardStatus) {
+    return NextResponse.json(GENERIC_REFUSAL, { status: guardStatus, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   const url = upstreamUrl();
   if (!url) {
     return fail(
@@ -224,31 +233,25 @@ export async function POST(req) {
   const sessionId = String(payload.sessionId ?? '').trim().slice(0, 100);
   const pageUrl = sanitizePageUrl(payload.page_url);
 
-  // FIX 4 — see src/lib/chat/rateLimit.js. In a serverless runtime this counter
-  // is PER INSTANCE, so it is a speed bump against a runaway client, not a limit
-  // against anyone who wants past it. Stated here as well as there so nobody
-  // reading only the route mistakes it for protection.
+  // The SHARED limiter (security round 2): one MongoDB counter per IP across
+  // every serverless instance — RATE_LIMITS.chatIp, 30 per 10 minutes. It
+  // replaces the per-instance lib/chat/rateLimit.js on this route (that module
+  // stays for /api/chat/feedback). Same 429 code and Thai message as before.
   const headersList = await headers();
-  const limit = checkRateLimit(
-    rateLimitKeyFrom({
-      forwardedFor: headersList.get('x-forwarded-for'),
-      realIp: headersList.get('x-real-ip'),
-      sessionId,
-    }),
-  );
+  const limit = await chatLimit({ headers: headersList });
   if (!limit.allowed) {
     return fail(
       'rate_limited',
       'ส่งข้อความถี่เกินไป กรุณารอสักครู่แล้วลองใหม่',
       429,
-      { 'retry-after': String(limit.retryAfterSeconds) },
+      { 'retry-after': String(Math.ceil(RATE_LIMITS.chatIp.windowMs / 1000)) },
     );
   }
-  // Surfaced so the limiter's state is OBSERVABLE from outside. Without it the
-  // only symptom of a limiter that silently resets — which is exactly what a
-  // per-instance counter does on every cold start — is a 429 that never
-  // arrives, and "never fires" is indistinguishable from "nobody hit it".
-  const rateLimitHeaders = { 'x-ratelimit-remaining': String(limit.remaining) };
+  // Surfaced so the limiter's state is OBSERVABLE from outside: a limiter that
+  // never fires is otherwise indistinguishable from one nobody hit.
+  const rateLimitHeaders = {
+    'x-ratelimit-remaining': String(Math.max(0, RATE_LIMITS.chatIp.max - (limit.count ?? 0))),
+  };
 
   let upstream;
   try {

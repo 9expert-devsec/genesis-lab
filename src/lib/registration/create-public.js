@@ -41,13 +41,17 @@ export async function createPaidRegistration({
   supersedesRegistrationId = null,
   attribution = undefined,
   requestMeta = undefined,
+  // `{ abuseFlags: ['honeypot'] }` or `{}` (lib/security/honeypot.js). A paid
+  // flow still sends its RECEIPT when flagged — money moved — so the flag is a
+  // marker for staff only.
+  abuseFlags = {},
 }) {
   await dbConnect();
-  const doc = await RegisterPublic.create(
+  const doc = await RegisterPublic.create({
     // Audit annotation on supersedesRegistrationId — see the field's note on
     // the model and the write site in the charge route. null is the normal
     // case and means "not known", not "not superseded".
-    buildPaidRegistration({
+    ...buildPaidRegistration({
       data,
       attendees: buildAttendees(data),
       pricing,
@@ -57,7 +61,8 @@ export async function createPaidRegistration({
       supersedesRegistrationId,
       attribution,
       requestMeta,
-    })
-  );
+    }),
+    ...abuseFlags,
+  });
   return doc;
 }

@@ -57,6 +57,7 @@ import { BundleTermsModal } from '@/components/registration/BundleTermsModal';
 import { withAttribution } from '@/lib/attribution/attributionStore';
 import { trackRegisterBundle } from '@/lib/analytics/conversions';
 import { BUNDLE_TERMS_TITLE } from '@/lib/registration/bundleTerms';
+import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
 
 /**
  * Keyed to THIS form and version. The pair is stored inside the payload and
@@ -536,6 +537,7 @@ export function BundleWizard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(withAttribution({
           ...formData,
+          ...readHoneypot(),
           pageId,
           sectionId,
           /**
@@ -643,6 +645,8 @@ export function BundleWizard({
 
   return (
     <div>
+      {/* Honeypot (security round 2): invisible, unreachable, read on submit. */}
+      <HoneypotField />
       {/*
         FOUR LABELS, PASSED IN. `takesPayment` is not passed and is ignored when
         `steps` is: a quotation never proceeds to a charge, so step 3 reads

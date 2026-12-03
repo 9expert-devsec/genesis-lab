@@ -105,14 +105,16 @@ test('the guarded path writes nothing and sends no receipt', () => {
 
 // ── 3. The rest of the endpoint is unchanged ────────────────────────────────
 
-test('the PAYMENT_TEST_MODE gate is still the outermost check', () => {
+test('the payment-test gate is still the outermost check', () => {
   // The cancelled guard is an ADDITION, not a replacement. If it were inserted
-  // above the env check, an unauthenticated caller could probe whether a given
-  // id is cancelled — a 409 and a 403 are distinguishable.
+  // above the gate, an unauthenticated caller could probe whether a given id
+  // is cancelled — a 409 and the gate's 404 are distinguishable. The gate is
+  // now the shared canUsePaymentTestRoute (lib/registration/paymentTestGate.js,
+  // which includes PAYMENT_TEST_MODE — see test/pure/paymentTestGate).
   for (const { name, f } of ROUTES) {
-    const env    = f.code.indexOf("process.env.PAYMENT_TEST_MODE !== 'true'");
+    const env    = f.code.indexOf('if (!canUsePaymentTestRoute(');
     const guard  = f.code.indexOf("doc.status === 'cancelled'");
-    assert.notEqual(env, -1, `${name}: the PAYMENT_TEST_MODE gate is gone`);
+    assert.notEqual(env, -1, `${name}: the payment-test gate is gone`);
     assert.ok(env < guard, `${name}: the cancelled guard is positioned above the env gate`);
   }
 });

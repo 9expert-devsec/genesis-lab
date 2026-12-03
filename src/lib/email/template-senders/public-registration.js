@@ -3,6 +3,7 @@ import { userConfirmationEmail } from '@/lib/email/templates/registration-user';
 import { buildPublicRegistrationModel } from '@/lib/email/models/publicRegistrationModel';
 import { decideSendPlan } from '@/lib/email/sendPlan';
 import { resolveRecipients } from '@/lib/email/recipients';
+import { recipientsFor } from '@/lib/email/staffOnlyRecipients';
 
 /**
  * ONE email: the public-registration confirmation, to the registrant.
@@ -60,10 +61,18 @@ export async function sendPublicRegistrationEmails({
   // Fetched by the route — the model is pure and does no I/O. Absent or '' is
   // a supported state: the template hides the <img> entirely.
   courseImage = '',
+  // Honeypot-flagged submission (security round 2): no customer copy; the
+  // CC/BCC staff copy is addressed to staff directly. See staffOnlyRecipients.
+  suppressCustomer = false,
 }) {
   const alias = process.env.POSTMARK_TEMPLATE_ALIAS_REG_USER;
-  const to = data.coordinator.email;
-  const { cc, bcc } = resolveRecipients('public', { kind: 'quote' });
+  const routed = recipientsFor({
+    to: data.coordinator.email,
+    ...resolveRecipients('public', { kind: 'quote' }),
+    suppressCustomer,
+  });
+  if (!routed) return { ok: true, via: 'none', reason: 'honeypot_no_staff_copy' };
+  const { to, cc, bcc } = routed;
 
   // SUBJECT COMES FROM THE POSTMARK TEMPLATE on this path — there is
   // deliberately no subject string here. See the fallback below for the one the

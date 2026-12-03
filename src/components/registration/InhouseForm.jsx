@@ -29,6 +29,7 @@ import { phoneInputProps } from '@/lib/registration/phoneInputProps';
 import { withAttribution } from '@/lib/attribution/attributionStore';
 import { trackRegisterInhouse } from '@/lib/analytics/conversions';
 import { useRevealFieldError } from '@/lib/registration/useRevealFieldError';
+import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
 
 // ── Storage keys (mirror the Public wizard pattern) ────────────────
 const STORAGE_KEY  = 'registration-inhouse-v1';
@@ -212,7 +213,7 @@ export function InhouseWizard({
       const res = await fetch('/api/registration/inhouse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withAttribution(formData)),
+        body: JSON.stringify(withAttribution({ ...formData, ...readHoneypot() })),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -248,6 +249,8 @@ export function InhouseWizard({
 
   return (
     <div>
+      {/* Honeypot (security round 2): invisible, unreachable, read on submit. */}
+      <HoneypotField />
       <InhouseStepper currentStep={currentStep} />
 
       {currentStep === 1 && hydrated && (

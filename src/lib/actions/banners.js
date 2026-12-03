@@ -77,10 +77,15 @@ async function resolveImage(formData, existing) {
  * than by a fixture that agrees with it today.
  *
  * Returns the zod result, so the caller decides what to do with a failure.
- * `'use server'` requires every export to be async; this one genuinely is,
- * because resolving the image may upload.
+ *
+ * MODULE-PRIVATE on purpose (not exported). Every export of a 'use server'
+ * module is a public POST endpoint, and this function uploads to Cloudinary
+ * and — through resolveImage — deletes `existing.image_public_id`, a value the
+ * caller supplies. Exported, it was a way to delete any Cloudinary asset
+ * without a login. Its only callers are createBanner / updateBanner below,
+ * which call requireAdmin('banners') first.
  */
-export async function buildBannerDocument(formData, existing = null) {
+async function buildBannerDocument(formData, existing = null) {
   const image = await resolveImage(formData, existing);
   const data = parseBannerFormData(formData, { existing, image });
   return bannerSchema.safeParse(data);

@@ -1,3 +1,5 @@
+import { esc } from '@/lib/email/escapeHtml';
+
 /**
  * The hard-coded HTML for the bundle quotation confirmation — the FALLBACK when
  * POSTMARK_TEMPLATE_ALIAS_REG_BUNDLE is unset, or when the template send fails.
@@ -36,13 +38,9 @@
  * PURE: no env, no db, no clock.
  */
 
-/** Minimal HTML escaping for values that reach an attribute-free text node. */
-function esc(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
+// esc() — minimal HTML escaping for values that reach an attribute-free text
+// node — now lives in lib/email/escapeHtml.js, shared by every fallback builder
+// (security round 2). Imported at the top of this file.
 
 /**
  * @param {object} p

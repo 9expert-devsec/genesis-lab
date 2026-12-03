@@ -1,4 +1,7 @@
 import { z } from 'zod';
+// ADDED beside the statement above rather than folded into it — the standing
+// rule in this repo. The honeypot key (security round 2).
+import { HONEYPOT_FIELD } from '@/lib/security/honeypot';
 import { containsThai, ENGLISH_ONLY_MESSAGE } from '@/lib/registration/englishOnly';
 import { thaiPhone, THAI_PHONE_ERROR_MESSAGE } from '@/lib/registration/thaiPhone';
 
@@ -64,6 +67,9 @@ const onsiteVenueSchema = z.object({
 
 export const inhouseRegistrationSchema = z
   .object({
+    // Honeypot (lib/security/honeypot.js) — accepted as anything, never shown.
+    [HONEYPOT_FIELD]: z.unknown().optional(),
+
     // Training requirement
     coursesInterested: z.array(z.string()).min(1, 'กรุณาเลือกหลักสูตรอย่างน้อย 1 หลักสูตร'),
     /**

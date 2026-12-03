@@ -31,9 +31,6 @@ export async function getBanners() {
 export async function getActiveBanners() {
   throw new Error('stub-banner-actions: getActiveBanners must not be called in a render test');
 }
-export async function buildBannerDocument() {
-  throw new Error('stub-banner-actions: buildBannerDocument must not be called in a render test');
-}
 export async function createBanner() {
   throw new Error('stub-banner-actions: createBanner must not be called in a render test');
 }

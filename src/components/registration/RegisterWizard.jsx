@@ -48,6 +48,7 @@ import { trackPublicPurchase, trackRegisterPublic } from "@/lib/analytics/conver
 // ADDED beside the statements above rather than folded into any — the
 // standing rule in this repo. One cap and one placeholder for every flow's note.
 import { CUSTOMER_NOTE_MAX_LENGTH, CUSTOMER_NOTE_PLACEHOLDER, customerNoteCounterLabel } from "@/lib/registration/noteField";
+import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
 
 const STORAGE_KEY = "registration-public-v3";
 const RESULT_KEY = "registration-public-result-v3";
@@ -261,7 +262,7 @@ export function RegisterWizard({
       const res = await fetch("/api/registration/public", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(withAttribution(consent ? { ...formData, consent } : formData)),
+        body: JSON.stringify(withAttribution({ ...(consent ? { ...formData, consent } : formData), ...readHoneypot() })),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -355,6 +356,8 @@ export function RegisterWizard({
 
   return (
     <div>
+      {/* Honeypot (security round 2): invisible, unreachable, read on submit. */}
+      <HoneypotField />
       {/*
         `takesPayment`, not `omisePaymentEnabled`: the shared stepper's prop is
         named for the RULE it decides — whether step 2 leads to a charge, and

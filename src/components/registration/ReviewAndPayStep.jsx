@@ -24,6 +24,7 @@ import { QrPanelFull } from "@/components/payment/QrPanelFull";
 import { Step2MobileBar } from "@/components/payment/Step2MobileBar";
 import { TermsModal } from "@/components/payment/TermsModal";
 import { withAttribution } from "@/lib/attribution/attributionStore";
+import { readHoneypot } from "@/components/forms/HoneypotField";
 import { trackRegisterPublic } from "@/lib/analytics/conversions";
 import { AttendeeListView, InvoiceView, ReadOnlyRow } from "./PreviewRows";
 
@@ -193,7 +194,7 @@ export function ReviewAndPayStep({
     const res = await fetch(CHARGE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(withAttribution({ ...data, ...extra, consent: consentPayload })),
+      body: JSON.stringify(withAttribution({ ...data, ...extra, consent: consentPayload, ...readHoneypot() })),
     });
     const body = await res.json().catch(() => ({}));
     const ok = res.ok && body.ok;

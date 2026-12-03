@@ -10,6 +10,9 @@ import { formatBillingAddress } from '@/lib/address/formatBillingAddress';
 import { namesHiddenCourse, HIDDEN_COURSE_RESPONSE } from '@/lib/registration/hiddenCourseGuard';
 import { attributionField } from '@/lib/attribution/attribution';
 import { requestMetaField, requestMetaFor } from '@/lib/registration/requestMeta';
+import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
+import { registrationLimits } from '@/lib/security/rateLimitStore';
+import { HONEYPOT_FIELD, abuseFlagsField, isHoneypotFilled } from '@/lib/security/honeypot';
 
 /**
  * Cover image AND display title for the first course of interest, from ONE
@@ -46,6 +49,10 @@ async function firstCourseSummary(coursesInterested) {
 }
 
 export async function POST(req) {
+  // Cross-site guard, BEFORE the body is read (lib/security/publicRequestGuard.js).
+  const refusal = publicRequestRefusal(req.headers);
+  if (refusal) return NextResponse.json(GENERIC_REFUSAL, { status: refusal });
+
   const body = await req.json().catch(() => null);
   const parsed = inhouseRegistrationSchema.safeParse(body);
 
@@ -56,7 +63,11 @@ export async function POST(req) {
     );
   }
 
-  const data = parsed.data;
+  // The honeypot is split off here so the `...data` spread below never carries it.
+  const { [HONEYPOT_FIELD]: honeypot, ...data } = parsed.data;
+
+  const limit = await registrationLimits({ route: 'inhouse', headers: req.headers, email: data.contactEmail });
+  if (!limit.allowed) return NextResponse.json(GENERIC_REFUSAL, { status: 429 });
 
   // A hidden course takes no new quote requests — the picker no longer offers
   // it, and a hand-built POST must not get round that.
@@ -117,6 +128,8 @@ export async function POST(req) {
     // The raw body field — not on the zod schema — sanitised and classified.
     ...attributionField(body?.attribution),
     ...requestMetaField(requestMeta),
+    // Filled honeypot → saved as normal, flagged, and no customer email below.
+    ...abuseFlagsField(honeypot),
   });
 
   const referenceNumber = refNo(doc._id);
@@ -152,6 +165,7 @@ export async function POST(req) {
     quotationAddress,
     courseImage,
     courseName,
+    suppressCustomer: isHoneypotFilled(honeypot),
   });
 
   return NextResponse.json({

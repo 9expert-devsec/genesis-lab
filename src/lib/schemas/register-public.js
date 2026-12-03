@@ -1,4 +1,7 @@
 import { z } from 'zod';
+// ADDED beside the statement above rather than folded into it — the standing
+// rule in this repo. The honeypot key (security round 2).
+import { HONEYPOT_FIELD } from '@/lib/security/honeypot';
 import { containsThai, ENGLISH_ONLY_MESSAGE } from '@/lib/registration/englishOnly';
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo. The note cap is shared with every registration flow.
@@ -254,6 +257,10 @@ export const publicRegistrationSchema = z
     // client-side by Omise.js. Never the raw card number.
     omiseToken: z.string().optional(),
     consent: consentSchema.optional().nullable(),
+
+    // Honeypot (lib/security/honeypot.js). Accepted as anything so a bot's odd
+    // value still reaches the server read instead of a 400; never shown.
+    [HONEYPOT_FIELD]: z.unknown().optional(),
   })
   .superRefine((data, ctx) => {
     // Hybrid schedules require an explicit attendance mode selection.

@@ -17,6 +17,9 @@ import { getEarlyBirdByCourse } from '@/lib/actions/course-promos';
 import { formatBillingAddress } from '@/lib/address/formatBillingAddress';
 import { refNo } from '@/lib/refNo';
 import { namesHiddenCourse, HIDDEN_COURSE_RESPONSE } from '@/lib/registration/hiddenCourseGuard';
+import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
+import { registrationLimits } from '@/lib/security/rateLimitStore';
+import { HONEYPOT_FIELD, abuseFlagsField, isHoneypotFilled } from '@/lib/security/honeypot';
 
 /**
  * The course cover for the confirmation email, or '' — NEVER a throw.
@@ -42,6 +45,11 @@ async function courseCoverUrl(code) {
 }
 
 export async function POST(req) {
+  // Cross-site guard (JSON content-type + allowed Origin), BEFORE the body is
+  // read — see lib/security/publicRequestGuard.js.
+  const refusal = publicRequestRefusal(req.headers);
+  if (refusal) return NextResponse.json(GENERIC_REFUSAL, { status: refusal });
+
   const body = await req.json().catch(() => null);
   const parsed = publicRegistrationSchema.safeParse(body);
 
@@ -53,6 +61,11 @@ export async function POST(req) {
   }
 
   const data = parsed.data;
+
+  // Shared rate limit (per IP, per coordinator email), before any other DB work.
+  const limit = await registrationLimits({ route: 'public', headers: req.headers, email: data.coordinator?.email });
+  if (!limit.allowed) return NextResponse.json(GENERIC_REFUSAL, { status: 429 });
+  const honeypot = data[HONEYPOT_FIELD];
 
   // A hidden course takes no new registrations, whatever link the POST came from.
   if (await namesHiddenCourse([data.courseId, data.courseCode])) {
@@ -124,9 +137,11 @@ export async function POST(req) {
 
   // Step 2 shows a consent checkbox on the quote path too, so the acceptance
   // is recorded here rather than being displayed and thrown away.
-  const doc = await RegisterPublic.create(
-    buildQuoteRegistration({ data, attendees, ipAddress, earlyBird, attribution: body?.attribution, requestMeta })
-  );
+  const doc = await RegisterPublic.create({
+    ...buildQuoteRegistration({ data, attendees, ipAddress, earlyBird, attribution: body?.attribution, requestMeta }),
+    // Filled honeypot → saved as normal, flagged, and no customer email below.
+    ...abuseFlagsField(honeypot),
+  });
 
   const referenceNumber = refNo(doc._id);
 
@@ -154,6 +169,7 @@ export async function POST(req) {
     invoiceCountry,
     invoiceAddress,
     courseImage,
+    suppressCustomer: isHoneypotFilled(honeypot),
   });
 
   return NextResponse.json({

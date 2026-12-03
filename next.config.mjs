@@ -620,6 +620,12 @@ const nextConfig = {
         ].join('; '),
       },
       { key: 'X-Frame-Options',          value: 'SAMEORIGIN' },
+      // ENFORCED, and ONLY this directive (security round 2, X10). The full CSP
+      // above stays Report-Only; this separate header makes the framing rule
+      // binding in browsers that prefer frame-ancestors over X-Frame-Options.
+      // No other enforced Content-Security-Policy exists (checked: this file,
+      // middleware, vercel.json), so nothing combines with it restrictively.
+      { key: 'Content-Security-Policy',  value: "frame-ancestors 'self'" },
       { key: 'X-Content-Type-Options',   value: 'nosniff' },
       { key: 'Referrer-Policy',          value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy',       value: 'camera=(), microphone=(), geolocation=()' },

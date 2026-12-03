@@ -1,6 +1,14 @@
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { POST } from '@/app/api/chat/route';
+import RateLimitCounter from '@/models/RateLimitCounter';
+
+// Security round 2: /api/chat counts on the shared MongoDB limiter. Patched so
+// this test never attempts a counter write (and never waits on an unconnected
+// model); the limiter itself is tested in test/fs/sharedRateLimit.
+const realFindOneAndUpdate = RateLimitCounter.findOneAndUpdate;
+before(() => { RateLimitCounter.findOneAndUpdate = async () => ({ count: 1 }); });
+after(() => { RateLimitCounter.findOneAndUpdate = realFindOneAndUpdate; });
 import { clearHeaders, setHeaders } from '../stub-next-headers.mjs';
 import { fetchStubState, jsonResponse, withFetch } from '../fetchStub.mjs';
 

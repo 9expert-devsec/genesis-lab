@@ -4,6 +4,7 @@ import RegisterPublic from '@/models/RegisterPublic';
 import MasterclassRegistration from '@/models/MasterclassRegistration';
 import MasterclassBatch from '@/models/MasterclassBatch';
 import { retrieveCharge } from '@/lib/omise';
+import { isChargeId, isValidWebhookKey } from '@/lib/omiseWebhookGuard';
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo. Public masterclass pages are ISR; a paid seat must bust them.
 import { revalidateMasterclassPublic } from '@/lib/masterclass/revalidatePublic';
@@ -34,9 +35,15 @@ async function forwardToLegacy(rawBody, originalHeaders) {
 
 export async function POST(req) {
   // URL-token check (Omise has no built-in HMAC; we gate via a secret query param).
+  // FAILS CLOSED: with OMISE_WEBHOOK_SECRET unset or empty, nothing is processed
+  // (it used to skip the check entirely). Constant-time compare.
   const url = new URL(req.url);
   const expected = process.env.OMISE_WEBHOOK_SECRET;
-  if (expected && url.searchParams.get('key') !== expected) {
+  if (!expected) {
+    console.error('[webhook] OMISE_WEBHOOK_SECRET is not set — refusing every Omise webhook (503) until it is configured');
+    return NextResponse.json({ error: 'webhook_not_configured' }, { status: 503 });
+  }
+  if (!isValidWebhookKey(url.searchParams.get('key'), expected)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
@@ -52,6 +59,10 @@ export async function POST(req) {
   // event.data is the charge object (for charge.* events).
   const chargeId = event.data.id;
   if (!chargeId) return NextResponse.json({ ok: true, ignored: true });
+  // Only a well-formed charge id ever reaches the Omise API path. A non-charge
+  // event (refund, dispute, transfer…) is acknowledged and ignored, as a
+  // missing id already was; it used to fail the re-fetch with a 502.
+  if (!isChargeId(chargeId)) return NextResponse.json({ ok: true, ignored: true });
 
   // Re-verify against Omise rather than trusting the webhook body.
   const verified = await retrieveCharge(chargeId);

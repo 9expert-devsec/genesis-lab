@@ -10,7 +10,7 @@ Set these in Vercel Environment Variables (Production scope):
 | `NEXT_PUBLIC_OMISE_PUBLIC_KEY` | `pkey_test_…`                                               |
 | `OMISE_PUBLIC_KEY`             | `pkey_test_…`                                               |
 | `OMISE_WEBHOOK_SECRET`         | (set a value, must match Omise dashboard webhook config)    |
-| `PAYMENT_TEST_MODE`            | `true` (set ONLY during active test sessions; remove after) |
+| `PAYMENT_TEST_MODE`            | `true` ONLY locally / on Preview during a test session; never in Production (the mark-paid routes refuse Production anyway) |
 
 ## Omise Dashboard Webhook Setup
 
@@ -37,14 +37,30 @@ Set these in Vercel Environment Variables (Production scope):
 
 - Test PromptPay charges stay in `pending` status — the QR will appear but
   Omise will NOT auto-complete the charge in test mode.
-- Use the `/api/registration/public/dev-mark-paid` endpoint (with `PAYMENT_TEST_MODE=true`)
-  to simulate the webhook completing the payment:
+- Use the `/api/registration/public/dev-mark-paid` endpoint (or
+  `/api/masterclass/dev-mark-paid`) to simulate the webhook completing the
+  payment. **Since 2026-12-03 both routes answer `404` unless ALL of these
+  hold** (`src/lib/registration/paymentTestGate.js`):
+  1. `PAYMENT_TEST_MODE=true`;
+  2. the deployment is **not** Vercel Production (`VERCEL_ENV !== 'production'`)
+     — so run this locally or on a Preview deployment, never on
+     www.9experttraining.com;
+  3. `OMISE_SECRET_KEY` is a **test** key (`skey_test_…`);
+  4. the request carries an **active admin login** (the admin session cookie).
+
+  Log in at `/admin` in the same browser first; the "mark paid" button on the
+  review step (shown only with `NEXT_PUBLIC_PAYMENT_TEST_MODE=true`) then works.
+  From the command line, send the admin session cookie:
 
 ```sh
-  curl -X POST https://www.9experttraining.com/api/registration/public/dev-mark-paid \
+  curl -X POST http://localhost:3000/api/registration/public/dev-mark-paid \
     -H "Content-Type: application/json" \
+    -H "Cookie: <your admin session cookie>" \
     -d '{"id": "<registrationId from charge response>"}'
 ```
+
+  Remember the database is shared with production: a test registration marked
+  paid here is a real document.
 
 ## Credit Card Test
 
@@ -52,5 +68,7 @@ Use Omise's test card numbers: https://docs.opn.ooo/api/testing
 
 ## Security Reminder
 
-Remove `PAYMENT_TEST_MODE=true` from Vercel Production env vars after testing.
-The endpoint returns 403 when the var is absent or not exactly `"true"`.
+Keep `PAYMENT_TEST_MODE` **unset** in Vercel Production. The mark-paid routes
+refuse the production deployment regardless, but the flag should still never
+be on there. The routes return `404` when any of the four conditions above
+fails (absent flag, production deployment, live Omise key, or no admin login).
