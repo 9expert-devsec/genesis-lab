@@ -49,6 +49,13 @@ const AdminSchema = new mongoose.Schema(
     totpSecret:     { type: String, default: null, select: false },
     totpEnabled:    { type: Boolean, default: false },
     totpVerifiedAt: { type: Date, default: null },
+    // Attempt limit for /api/admin/2fa/verify (lib/auth/totpAttemptLimit.js):
+    // attempts in the current 15-minute window and when that window opened.
+    // On the document so every serverless instance shares it. NO DEFAULTS on
+    // purpose: the limiter's compare-and-set treats missing as null, and a
+    // default would only reach new documents anyway.
+    totpFailCount:       { type: Number },
+    totpFailWindowStart: { type: Date },
   },
   { timestamps: true, collection: 'admins' }
 );

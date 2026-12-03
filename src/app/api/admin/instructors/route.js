@@ -2,17 +2,27 @@
  * GET /api/admin/instructors?ids=id1,id2,id3
  *
  * Returns instructor docs for the given comma-separated ObjectId list.
- * Used by MasterclassDetailClient to hydrate the instructor section.
- * Public read — no auth required (instructor data is non-sensitive).
+ *
+ * ADMIN ONLY (active admin session). It used to be a public read for
+ * MasterclassDetailClient, but that client fetch was removed in 499186ba: the
+ * public masterclass page now loads instructors server-side
+ * (getInstructorsByIds in masterclass/[slug]/page.jsx). Nothing public calls
+ * this route; the middleware covers /admin pages only, not /api/admin, so the
+ * guard has to be here.
  */
 import { NextResponse } from 'next/server';
 import { dbConnect } from '@/lib/db/connect';
 import Instructor from '@/models/Instructor';
+import { getActiveSession } from '@/lib/auth/assertActiveAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req) {
+  const session = await getActiveSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(req.url);
     const raw = searchParams.get('ids') ?? '';

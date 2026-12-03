@@ -32,11 +32,12 @@ const AUTH_READERS = {
 };
 
 /** /api/admin routes with no session, each for a stated reason. */
+// 2fa/status, 2fa/verify and instructors[/all] used to be listed here ("pre-
+// login" / "public read"). Neither 2FA route is part of login (the credentials
+// provider checks the OTP itself; LoginForm never calls them), and nothing
+// public calls the instructor routes since 499186ba — so all four now require
+// an active session (security round 1, 2026-12-03).
 const NO_SESSION_ROUTES = {
-  'src/app/api/admin/2fa/status/route.js': 'pre-login: asked before a session exists',
-  'src/app/api/admin/2fa/verify/route.js': 'pre-login: the credential check itself',
-  'src/app/api/admin/instructors/route.js': 'public read',
-  'src/app/api/admin/instructors/all/route.js': 'public read',
   [ROUTE]: 'the rejection itself: the guards send people here',
 };
 

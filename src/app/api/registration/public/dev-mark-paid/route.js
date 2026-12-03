@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
 import { dbConnect } from '@/lib/db/connect';
 import RegisterPublic from '@/models/RegisterPublic';
+import { getActiveSession } from '@/lib/auth/assertActiveAdmin';
+import { canUsePaymentTestRoute, isPaymentTestEnv } from '@/lib/registration/paymentTestGate';
 
 export async function POST(req) {
-  // Allow this endpoint ONLY when PAYMENT_TEST_MODE=true is explicitly set,
-  // regardless of NODE_ENV. This lets us test on production with test keys
-  // without exposing it permanently.
-  if (process.env.PAYMENT_TEST_MODE !== 'true') {
-    return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  // Payment-TEST route: 404 unless PAYMENT_TEST_MODE=true, NOT the production
+  // deployment, an Omise TEST secret key, AND an active admin session. The rule
+  // lives in lib/registration/paymentTestGate.js, shared with the masterclass
+  // route. The session is only read once the env half already says yes.
+  const session = isPaymentTestEnv(process.env) ? await getActiveSession() : null;
+  if (!canUsePaymentTestRoute({ env: process.env, session })) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
   const { id } = await req.json().catch(() => ({}));
   if (!id) return NextResponse.json({ error: 'missing_id' }, { status: 400 });

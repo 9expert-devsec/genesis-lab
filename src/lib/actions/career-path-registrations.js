@@ -148,6 +148,9 @@ export async function getCareerPathRegistrations({
   careerSlug = '',
   status = '',
 } = {}) {
+  // FIRST statement: every export of a 'use server' module is a public POST
+  // endpoint, and this one returns applicant PII. Same key as the writes below.
+  await requireAdmin('career_path_registrations');
   await dbConnect();
 
   const filter = {};
@@ -183,6 +186,8 @@ export async function getCareerPathRegistrations({
 }
 
 export async function getCareerPathRegistrationById(id) {
+  // FIRST statement — see getCareerPathRegistrations.
+  await requireAdmin('career_path_registrations');
   if (!id) return null;
   await dbConnect();
   const doc = await CareerPathRegistration.findById(id).lean();
