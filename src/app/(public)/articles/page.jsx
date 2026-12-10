@@ -1,4 +1,5 @@
 import { getArticles, listUsedArticleSkillIds } from '@/lib/actions/articles';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import { listPrograms } from '@/lib/api/programs';
 import { listSkills } from '@/lib/api/skills';
 import { buildProgramNames, buildSkillNames } from '@/lib/articleTaxonomy';
@@ -36,6 +37,8 @@ export async function generateMetadata({ searchParams }) {
     title: 'บทความ',
     description: 'แบ่งปันความรู้เทคโนโลยี เพื่อ "ขับเคลื่อนประเทศไทย"',
     alternates: { canonical: !filtered && page >= 2 ? `${base}?page=${page}` : base },
+    // D14: own og:title (inherited from this page's <title>) and site-wide OG fields.
+    openGraph: pageOpenGraph({ url: base }),
   };
 }
 

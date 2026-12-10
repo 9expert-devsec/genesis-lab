@@ -1,10 +1,17 @@
 import { getActiveFaqsGrouped } from '@/lib/faqs/getFaqs';
 import { FaqClient } from './_components/FaqClient';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
+import { FAQ_META_TITLE, FAQ_META_DESCRIPTION } from '@/lib/seo/faqMeta';
 
 export const metadata = {
-  title: 'คำถามที่พบบ่อย',
+  title: { absolute: FAQ_META_TITLE },
+  description: FAQ_META_DESCRIPTION,
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/faq` },
-  openGraph: { url: `${process.env.NEXT_PUBLIC_SITE_URL}/faq` },
+  openGraph: pageOpenGraph({
+    url: `${process.env.NEXT_PUBLIC_SITE_URL}/faq`,
+    title: FAQ_META_TITLE,
+    description: FAQ_META_DESCRIPTION,
+  }),
 };
 // ISR, not force-dynamic. The FAQ set changes through the admin (faqs.js →
 // revalidatePath('/faq')), the MSDB webhook (faq.* → '/faq') and the 6-hourly

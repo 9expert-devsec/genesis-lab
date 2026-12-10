@@ -19,7 +19,12 @@ import { readSource, blankStringBodies } from '../sourceScan.mjs';
  */
 
 const PAGES = [
-  { rel: 'src/app/(public)/articles/[slug]/page.jsx', guard: 'article', path: '`/articles/${rawSlug}`' },
+  // D16 (web audit round A): before logging the 404, the article route tries
+  // ONE case-insensitive lookup and 308s to the unambiguous stored slug.
+  {
+    rel: 'src/app/(public)/articles/[slug]/page.jsx', guard: 'article', path: '`/articles/${rawSlug}`',
+    prelude: String.raw`const storedSlug = await getArticleSlugCaseInsensitive\(slug\);\s*if \(storedSlug\) permanentRedirect\(\`/articles/\$\{encodeURIComponent\(storedSlug\)\}\`\);\s*`,
+  },
   { rel: 'src/app/(public)/masterclass/[slug]/page.jsx', guard: 'course', path: '`/masterclass/${slug}`' },
 ];
 /** Regex-escape a literal source fragment (backtick template included). */
@@ -37,7 +42,7 @@ for (const p of PAGES) {
     );
     // The block, in order: the guard, the record with THIS route's path, notFound.
     const block = new RegExp(
-      `if \\(!${p.guard}\\) \\{\\s*recordStaticNotFound\\(${esc(p.path)}\\);\\s*notFound\\(\\);\\s*\\}`,
+      `if \\(!${p.guard}\\) \\{\\s*${p.prelude ?? ''}recordStaticNotFound\\(${esc(p.path)}\\);\\s*notFound\\(\\);\\s*\\}`,
     );
     assert.match(src.code, block, `expected the guard block to read: if (!${p.guard}) { recordStaticNotFound(${p.path}); notFound(); }`);
     // Exactly one call: generateMetadata also looks the slug up and must not

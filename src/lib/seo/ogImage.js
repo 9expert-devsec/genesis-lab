@@ -13,6 +13,8 @@
  * icon slot and a 1.91:1 social slot without cropping.
  */
 
+import { siteConfig } from '@/config/site';
+
 /**
  * Site-wide default social card. 1200×630, lives at
  * `public/brand/og-9expert-1200x630.png`. `url` is a root-relative path;
@@ -86,4 +88,38 @@ export function resolveCourseOgImage(course, baseUrl) {
     toAbsoluteUrl(picked, baseUrl) ??
     toAbsoluteUrl(OG_DEFAULT_IMAGE.url, baseUrl)
   );
+}
+
+/**
+ * A page's complete `openGraph` object (D14, web audit round A).
+ *
+ * ── WHY EVERY PUBLIC PAGE GOES THROUGH THIS ─────────────────────────────────
+ * Next REPLACES the root layout's `openGraph` with a child's wholesale; it does
+ * not deep-merge. A page that set `openGraph: { url }` alone therefore lost
+ * og:image, og:type, og:site_name and og:locale, and a branch that emitted
+ * `images: []` actively deleted the default card. This helper always returns
+ * the site-wide fields, and an image list that is never empty.
+ *
+ * `title` / `description` are OMITTED (not emitted as undefined) when not
+ * given: Next then fills og:title / og:description from the page's own
+ * resolved `<title>` and description (resolve-metadata `inheritFromMetadata`),
+ * which is page-specific, rather than the root's generic card title.
+ *
+ * @param {{ url?: string, title?: string, description?: string,
+ *           images?: Array<object|string>|null, type?: string }} [input]
+ */
+export function pageOpenGraph({ url, title, description, images, type } = {}) {
+  // An entry with no usable url (`''`, `{ url: '' }`, null) is not an image.
+  const usable = (img) =>
+    typeof img === 'string' ? img.trim() !== '' : Boolean(img?.url && String(img.url).trim());
+  const list = Array.isArray(images) ? images.filter(usable) : [];
+  return {
+    type: type || 'website',
+    locale: 'th_TH',
+    siteName: siteConfig.name,
+    ...(url ? { url } : {}),
+    ...(title ? { title } : {}),
+    ...(description ? { description } : {}),
+    images: list.length > 0 ? list : [OG_DEFAULT_IMAGE],
+  };
 }

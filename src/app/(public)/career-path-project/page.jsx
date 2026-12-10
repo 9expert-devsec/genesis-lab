@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pageOpenGraph } from "@/lib/seo/ogImage";
 import { getActiveCareerPaths } from "@/lib/career-paths/getCareerPaths";
 
 export const metadata = {
@@ -6,6 +7,8 @@ export const metadata = {
   description:
     "เส้นทางอาชีพด้านเทคโนโลยี พร้อมหลักสูตรแนะนำเพื่อพัฒนาทักษะที่ตลาดต้องการ",
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/career-path-project` },
+  // D14: own og:title (inherited from this page's <title>) and site-wide OG fields.
+  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/career-path-project` }),
 };
 export const revalidate = 3600;
 

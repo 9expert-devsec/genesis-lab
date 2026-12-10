@@ -228,17 +228,16 @@ test('the switch decides the status, and flipping it changes it', async () => {
   assert.equal(temporary.location, permanent.location);
 });
 
-test('the switch SHIPS TEMPORARY, and the default follows it', async () => {
-  // Two claims, deliberately separate. The first is the shipped value: a
-  // wrongly-published permanent redirect is cached in browsers and is
-  // effectively unrecallable, so this must not become 308 by accident.
-  assert.equal(COURSE_REDIRECTS_ARE_PERMANENT, false,
-    'the switch has been flipped to permanent — if that is the cutover, this '
-    + 'assertion is the one line to change, and it should be its own commit');
+test('the switch SHIPS PERMANENT (D16), and the default follows it', async () => {
+  // Two claims, deliberately separate. The first is the shipped value: flipped
+  // to permanent in web audit round A (site live since 2026-09-08), so legacy
+  // course URLs, code → alias and upper-case course URLs answer 308.
+  assert.equal(COURSE_REDIRECTS_ARE_PERMANENT, true,
+    'the switch is no longer permanent — course redirects would answer 307');
   // The second is that the DEFAULT path actually reads it, rather than the
   // constant sitting there decoratively while the route hardcodes a status.
   const shipped = await request('/PRETTY-EXCEL');
-  assert.equal(shipped.status, COURSE_REDIRECT_STATUS.temporary);
+  assert.equal(shipped.status, COURSE_REDIRECT_STATUS.permanent);
 });
 
 test('COURSE_REDIRECT_STATUS names the two statuses Next really emits', () => {

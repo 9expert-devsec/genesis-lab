@@ -223,6 +223,10 @@ test('private metadata is noindex/nofollow with NORMAL OG; a normal course is un
     title: 'Excel L1',
     description: 'Learn Excel',
     alternates: { canonical: normalUrl },
-    openGraph: { title: 'Excel L1', description: 'Learn Excel', url: normalUrl, images: [{ url: 'https://x/c.webp' }] },
+    // D14: og:type website, siteName and locale now always present.
+    openGraph: {
+      type: 'website', locale: 'th_TH', siteName: '9Expert Training',
+      title: 'Excel L1', description: 'Learn Excel', url: normalUrl, images: [{ url: 'https://x/c.webp' }],
+    },
   });
 });

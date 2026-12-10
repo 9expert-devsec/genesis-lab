@@ -5,7 +5,7 @@ import { getLocalFaqsForCourse } from '@/lib/local-faqs/getLocalFaqs';
 import { generateMasterclassJsonLd } from '@/lib/masterclass/generateJsonLd';
 import { masterclassCanonicalUrl } from '@/lib/masterclass/masterclassUrl';
 import { MASTERCLASS_TITLE } from '@/lib/seo/masterclassListJsonLd';
-import { OG_DEFAULT_IMAGE, resolveCourseOgImage, toAbsoluteUrl } from '@/lib/seo/ogImage';
+import { OG_DEFAULT_IMAGE, pageOpenGraph, resolveCourseOgImage, toAbsoluteUrl } from '@/lib/seo/ogImage';
 import { MasterclassDetailClient } from './_components/MasterclassDetailClient';
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo. See /articles/[slug] for why the catch-all's boundary
@@ -71,11 +71,11 @@ export async function generateMetadata({ params }) {
     const shareTitle = `${MASTERCLASS_TITLE} | ${siteConfig.name}`;
     return {
       title,
-      openGraph: {
+      openGraph: pageOpenGraph({
         title: shareTitle,
         url: `${siteConfig.url}/masterclass`,
         images: [{ url: defaultImage, width: OG_DEFAULT_IMAGE.width, height: OG_DEFAULT_IMAGE.height, alt: OG_DEFAULT_IMAGE.alt }],
-      },
+      }),
       twitter: { card: 'summary_large_image', title: shareTitle, images: [defaultImage] },
     };
   }
@@ -120,14 +120,13 @@ export async function generateMetadata({ params }) {
     alternates: { canonical: canonicalUrl },
     // 'article' (not 'website'): a course detail page is a discrete piece
     // of content, not the site hub — matching the sibling articles route.
-    openGraph: {
+    openGraph: pageOpenGraph({
       type: 'article',
       url: canonicalUrl,
-      siteName: siteConfig.name,
       title: shareTitle,
       description,
       images: [image],
-    },
+    }),
     twitter: {
       card: 'summary_large_image',
       title: shareTitle,

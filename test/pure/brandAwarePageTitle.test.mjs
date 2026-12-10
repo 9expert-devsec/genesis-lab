@@ -5,6 +5,7 @@ import { brandAwareTitle } from '@/lib/seo/brandAwareTitle';
 import { articleMetaTitle } from '@/lib/articles/articleTitle';
 import { courseMetadata } from '@/lib/courses/courseMetadata';
 import { catalogPageMetadata } from '@/lib/seo/catalogPageMetadata';
+import { OG_DEFAULT_IMAGE } from '@/lib/seo/ogImage';
 
 /**
  * Course, program and skill pages get the article page's brand-aware <title>.
@@ -68,7 +69,11 @@ for (const kind of ['program', 'skill']) {
       title: { absolute: BRANDED },
       description: 'd',
       alternates: { canonical: pageUrl },
-      openGraph: { title: BRANDED, description: 'd', url: pageUrl, images: [{ url: 'https://x/i.png' }] },
+      // D14: through pageOpenGraph — site-wide fields always present.
+      openGraph: {
+        type: 'website', locale: 'th_TH', siteName: '9Expert Training',
+        url: pageUrl, title: BRANDED, description: 'd', images: [{ url: 'https://x/i.png' }],
+      },
     });
   });
 
@@ -79,7 +84,12 @@ for (const kind of ['program', 'skill']) {
       title: 'หลักสูตร อบรม Data',
       description: '',
       alternates: { canonical: pageUrl },
-      openGraph: { title: 'หลักสูตร อบรม Data', description: '', url: pageUrl, images: [] },
+      // D14: no image → the site default card (was `images: []`, which deleted
+      // it); an empty description is omitted so Next inherits the page's own.
+      openGraph: {
+        type: 'website', locale: 'th_TH', siteName: '9Expert Training',
+        url: pageUrl, title: 'หลักสูตร อบรม Data', images: [OG_DEFAULT_IMAGE],
+      },
     });
   });
 }

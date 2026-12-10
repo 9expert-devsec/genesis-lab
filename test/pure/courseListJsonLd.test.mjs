@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   buildCourseListJsonLd,
   TRAINING_COURSE_TITLE,
+  TRAINING_COURSE_META_TITLE,
   HOME_BREADCRUMB_LABEL,
 } from '@/lib/seo/courseListJsonLd';
 import { buildHomeJsonLd, homeGraphIds } from '@/lib/seo/homeJsonLd';
@@ -122,31 +123,29 @@ test('the CollectionPage url is the canonical the page emits, with no query stri
 // ── 3. the name IS the page's rendered <title> ──────────────────────────────
 
 /**
- * The composed title, asserted as one string. `metadata.title` in page.jsx is
- * TRAINING_COURSE_TITLE and the root layout's template wraps it — so this is
- * what a reader and a crawler see, and the graph may not claim otherwise.
+ * The page's real <title>, asserted as one string. Since web audit round A the
+ * page emits `title: { absolute: TRAINING_COURSE_META_TITLE }` — the root
+ * template does NOT apply — so the graph's name is that constant, verbatim.
  */
-test('CollectionPage.name is the full rendered <title>, not just the page segment', () => {
+test('CollectionPage.name is the full <title> the page emits', () => {
   const collection = nodeOfType(buildCourseListJsonLd(rows(3)), 'CollectionPage');
-  assert.equal(collection.name, `${TRAINING_COURSE_TITLE} | ${siteConfig.name}`);
-  assert.equal(collection.name, 'หลักสูตรทั้งหมด | 9Expert Training');
+  assert.equal(collection.name, TRAINING_COURSE_META_TITLE);
+  assert.equal(collection.name, 'รวมคอร์สเรียนทักษะดิจิทัลสำหรับคนทำงาน | 9Expert');
+  // Not the layout-template composition of the breadcrumb label any more.
+  assert.notEqual(collection.name, `${TRAINING_COURSE_TITLE} | ${siteConfig.name}`);
 });
 
 /**
- * The one duplication in the builder, guarded rather than asserted away.
- *
- * renderedTitle() restates the root layout's `title.template` FORM because
- * layout.jsx cannot be imported (it drags in fonts and the app shell). If the
- * separator ever changes there, this goes red here — which is the whole point of
- * writing the guard instead of trusting the comment.
+ * Replaces the old layout-template guard: the title is now ABSOLUTE, so what
+ * must hold is that page.jsx emits exactly the constant the graph names, as
+ * `{ absolute }` (no template composition left to restate).
  */
-test('the layout template is still the shape renderedTitle composes', () => {
-  // `.code` — the scrubbed source. The template is executable code, not a
-  // comment, so stripping comments cannot make this pass vacuously.
-  const { code } = readSource('src/app/layout.jsx');
+test('page.jsx emits the same constant as an absolute title', () => {
+  // `.code` — scrubbed source; executable code, not a comment.
+  const { code } = readSource('src/app/(public)/training-course/page.jsx');
   assert.ok(
-    code.includes('template: `%s | ${siteConfig.name}`'),
-    'the root layout title template changed — courseListJsonLd.renderedTitle must follow it'
+    code.includes('title: { absolute: TRAINING_COURSE_META_TITLE }'),
+    '/training-course metadata.title is no longer { absolute: TRAINING_COURSE_META_TITLE }'
   );
 });
 

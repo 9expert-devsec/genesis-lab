@@ -33,12 +33,18 @@
 import { courseCanonicalPath } from '@/lib/courses/courseCanonicalPath';
 
 /**
- * ══ THE SWITCH (D2) — TEMPORARY UNTIL CUTOVER ══════════════════════════════
+ * ══ THE SWITCH (D2) — FLIPPED TO PERMANENT (D16, web audit round A) ═══════
  *
  * `false` → 307 Temporary. `true` → 308 Permanent. One constant, read by every
- * redirect this round adds, so the two cannot drift apart.
+ * redirect this round adds, so the two cannot drift apart. It covers legacy
+ * course URLs, code → alias, and upper-case course URLs.
  *
- * IT SHIPS TEMPORARY, AND THAT IS NOT TIMIDITY. A permanent redirect is cached
+ * NOW `true`. The condition below — permanence decided once the destinations
+ * had been watched in production — is met: the site has been live on these
+ * URLs since 2026-09-08. The original reasoning for shipping temporary is kept
+ * for the record:
+ *
+ * IT SHIPPED TEMPORARY, AND THAT WAS NOT TIMIDITY. A permanent redirect is cached
  * by the browser — often indefinitely, and not reliably clearable from our
  * side. Publish a wrong 308 and the people who hit it keep being sent to the
  * wrong page after the code is fixed, with no way to reach them. A wrong 307
@@ -70,7 +76,7 @@ import { courseCanonicalPath } from '@/lib/courses/courseCanonicalPath';
  * response path. If a future round genuinely needs 301, the reason will be
  * something other than the number.
  */
-export const COURSE_REDIRECTS_ARE_PERMANENT = false;
+export const COURSE_REDIRECTS_ARE_PERMANENT = true;
 
 /** The status each side of the switch actually emits, for tests and for prose. */
 export const COURSE_REDIRECT_STATUS = Object.freeze({ temporary: 307, permanent: 308 });

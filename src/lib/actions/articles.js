@@ -27,6 +27,7 @@ import { recordAdminActionAfter } from '@/lib/audit/recordAdminAction';
 import { requireAdmin } from '@/lib/actions/auth';
 import { sanitizeRichHtml } from '@/lib/sanitizeRichHtml';
 import { CONTENT_FIELDS, contentChanged } from '@/lib/articles/contentChanged';
+import { caseInsensitiveSlugFilter, caseRedirectSlug } from '@/lib/articles/articleSlugCase';
 import { isUnsetKeyword, normalizeForMatch, parseFocusKeywords } from '@/lib/seo/articleSeoChecks';
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo.
@@ -342,6 +343,24 @@ export async function getArticleBySlug(slug) {
     active: true,
   }).lean();
   return serialize(doc);
+}
+
+/**
+ * The stored slug of the ONE active article whose slug equals `slug` ignoring
+ * case, or `null` (D16, web audit round A). Called by the public detail page
+ * only after getArticleBySlug missed. One query: anchored, regex-escaped,
+ * active only, projecting just `slug`, limited to 2 so "several" is
+ * distinguishable from "one" — see lib/articles/articleSlugCase.
+ */
+export async function getArticleSlugCaseInsensitive(slug) {
+  if (!slug) return null;
+  let key = String(slug);
+  try { key = decodeURIComponent(key); } catch { /* malformed → use raw */ }
+  const filter = caseInsensitiveSlugFilter(key);
+  if (!filter) return null;
+  await dbConnect();
+  const docs = await Article.find(filter).select('slug').limit(2).lean();
+  return caseRedirectSlug(key, docs);
 }
 
 /**

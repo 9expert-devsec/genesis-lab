@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import { listPublicCourses } from '@/lib/api/public-courses';
 import { listPrograms } from '@/lib/api/programs';
 import { PUBLIC_SCHEDULE_STATUSES, getAllSchedules } from '@/lib/api/schedules';
@@ -40,6 +41,9 @@ export const metadata = {
   description:
     'ตารางการฝึกอบรมหลักสูตรทั้งหมด Public Training — เลือกเดือน ทักษะ และรูปแบบการอบรม',
   alternates: { canonical: CANONICAL_URL },
+  // D14: own og:title (inherited from this page's <title>), url and the
+  // site-wide OG fields — not the root's generic card.
+  openGraph: pageOpenGraph({ url: CANONICAL_URL }),
 };
 
 export const revalidate = 1800;

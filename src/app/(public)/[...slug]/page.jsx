@@ -6,6 +6,7 @@ import { listPrograms } from '@/lib/api/programs';
 import { toPrivateCourseView } from '@/lib/courses/privateCourseView';
 import { getTaxonomyItem } from '@/lib/courses/privateTaxonomyStore';
 import { courseMetadata } from '@/lib/courses/courseMetadata';
+import { pageOpenGraph, OG_DEFAULT_IMAGE } from '@/lib/seo/ogImage';
 import { listPublicCourses } from '@/lib/api/public-courses';
 import {
   PUBLIC_SCHEDULE_STATUSES,
@@ -452,12 +453,12 @@ export async function generateMetadata({ params, searchParams }) {
         title,
         description,
         alternates: { canonical: pageUrl },
-        openGraph: {
+        openGraph: pageOpenGraph({
           title,
           description,
           url: pageUrl,
-          images: ogImage ? [{ url: ogImage }] : [],
-        },
+          images: ogImage ? [{ url: ogImage }] : null,
+        }),
       };
     }
   }
@@ -529,20 +530,18 @@ export async function generateMetadata({ params, searchParams }) {
       robots: seo.noIndex
         ? { index: false, follow: false }
         : (isNoindexPageSlug(segment) ? UTILITY_ROBOTS : undefined),
-      openGraph: {
+      openGraph: pageOpenGraph({
         title: ogTitle,
         description: ogDesc,
         url: canonical,
         type: seo.ogType || 'website',
-        images: seo.ogImage ? [{ url: seo.ogImage }] : [],
-        siteName: '9Expert Training',
-        locale: 'th_TH',
-      },
+        images: seo.ogImage ? [{ url: seo.ogImage }] : null,
+      }),
       twitter: {
         card: seo.twitterCard || 'summary_large_image',
         title: ogTitle,
         description: ogDesc,
-        images: seo.ogImage ? [seo.ogImage] : [],
+        images: [seo.ogImage || OG_DEFAULT_IMAGE.url],
       },
     };
   }
@@ -578,20 +577,18 @@ export async function generateMetadata({ params, searchParams }) {
       robots: (cp.isPreview || customPage.noIndex)
         ? { index: false, follow: false }
         : (isNoindexPageSlug(segment) ? UTILITY_ROBOTS : undefined),
-      openGraph: {
+      openGraph: pageOpenGraph({
         title: ogTitle,
         description: ogDesc,
         url: canonical,
         type: customPage.ogType || 'website',
-        images: customPage.ogImage ? [{ url: customPage.ogImage }] : [],
-        siteName: '9Expert Training',
-        locale: 'th_TH',
-      },
+        images: customPage.ogImage ? [{ url: customPage.ogImage }] : null,
+      }),
       twitter: {
         card: customPage.twitterCard || 'summary_large_image',
         title: ogTitle,
         description: ogDesc,
-        images: customPage.ogImage ? [customPage.ogImage] : [],
+        images: [customPage.ogImage || OG_DEFAULT_IMAGE.url],
       },
     };
   }

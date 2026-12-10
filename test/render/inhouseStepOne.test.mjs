@@ -197,8 +197,25 @@ test('a stale below-floor draft renders honestly rather than being silently rewr
    * field reading 15.
    */
   const stale = html({ initialValues: { participantsCount: 3 } });
-  assert.ok(stale.includes('>3</div>'), 'the real value is shown');
+  // An <output> since D26 (labelable; same classes as the old <div>).
+  assert.ok(stale.includes('>3</output>'), 'the real value is shown');
   assert.ok(minusButton(stale).includes('disabled=""'), 'and it cannot go lower');
+});
+
+test('D26: the group labels are bound — stepper group, two radiogroups, label → count', () => {
+  // The participant label names the <output> directly AND labels the stepper group.
+  const out = OUT.match(/<output id="([^"]+)"/);
+  assert.ok(out, 'the count is an <output> with an id');
+  const label = OUT.match(new RegExp(`<label[^>]*id="([^"]+)"[^>]*for="${out[1]}"|<label[^>]*for="${out[1]}"[^>]*id="([^"]+)"`));
+  assert.ok(label, 'the participant label is for= the count');
+  const labelId = label[1] ?? label[2];
+  assert.ok(OUT.includes(`role="group" aria-labelledby="${labelId}"`), 'the stepper is a group named by that label');
+  // Content mode + training format: single choices → radiogroups named by their labels.
+  const groups = [...OUT.matchAll(/role="radiogroup" aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(groups.length, 2);
+  for (const id of groups) assert.ok(OUT.includes(`id="${id}"`), `radiogroup label #${id} exists`);
+  assert.ok(OUT.includes('aria-required="true" class="grid gap-3') || /role="radiogroup"[^>]*aria-required="true"/.test(OUT), 'training format is required');
+  assert.ok(OUT.includes('role="radio" aria-checked='), 'cards are radios');
 });
 
 // ── The quotation block ─────────────────────────────────────────────────────

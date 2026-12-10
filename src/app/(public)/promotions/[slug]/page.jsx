@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { siteConfig } from "@/config/site";
+import { pageOpenGraph, OG_DEFAULT_IMAGE } from "@/lib/seo/ogImage";
 import { resolvePromotion } from "@/lib/resolvePromotion";
 import { getPageBuilderPageBySlugAny } from "@/lib/actions/pageBuilder";
 import { promotionDetailTarget } from "@/lib/pages/promotionMode";
@@ -90,20 +91,18 @@ export async function generateMetadata({ params }) {
       description,
       alternates: { canonical },
       robots: seo.noIndex ? { index: false, follow: false } : undefined,
-      openGraph: {
+      openGraph: pageOpenGraph({
         title: ogTitle,
         description: ogDesc,
         url: canonical,
         type: seo.ogType || "website",
-        images: seo.ogImage ? [{ url: seo.ogImage }] : [],
-        siteName: "9Expert Training",
-        locale: "th_TH",
-      },
+        images: seo.ogImage ? [{ url: seo.ogImage }] : null,
+      }),
       twitter: {
         card: seo.twitterCard || "summary_large_image",
         title: ogTitle,
         description: ogDesc,
-        images: seo.ogImage ? [seo.ogImage] : [],
+        images: [seo.ogImage || OG_DEFAULT_IMAGE.url],
       },
     };
   }
@@ -132,20 +131,18 @@ export async function generateMetadata({ params }) {
       description,
       alternates: { canonical },
       robots: customPage.noIndex ? { index: false, follow: false } : undefined,
-      openGraph: {
+      openGraph: pageOpenGraph({
         title: ogTitle,
         description: ogDesc,
         url: canonical,
         type: customPage.ogType || "website",
-        images: customPage.ogImage ? [{ url: customPage.ogImage }] : [],
-        siteName: "9Expert Training",
-        locale: "th_TH",
-      },
+        images: customPage.ogImage ? [{ url: customPage.ogImage }] : null,
+      }),
       twitter: {
         card: customPage.twitterCard || "summary_large_image",
         title: ogTitle,
         description: ogDesc,
-        images: customPage.ogImage ? [customPage.ogImage] : [],
+        images: [customPage.ogImage || OG_DEFAULT_IMAGE.url],
       },
     };
   }
@@ -173,11 +170,12 @@ export async function generateMetadata({ params }) {
     // without it this branch inherited the homepage canonical from the root
     // layout.
     alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/promotions/${segment}` },
-    openGraph: {
+    openGraph: pageOpenGraph({
       title: shareTitle,
       description,
-      images: ogImage ? [{ url: ogImage }] : [],
-    },
+      url: `${process.env.NEXT_PUBLIC_SITE_URL}/promotions/${segment}`,
+      images: ogImage ? [{ url: ogImage }] : null,
+    }),
   };
 }
 

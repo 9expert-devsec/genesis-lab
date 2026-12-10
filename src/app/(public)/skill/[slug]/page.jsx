@@ -1,4 +1,5 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import { siteConfig } from '@/config/site';
 import { listSkills } from '@/lib/api/skills';
 import { listPrograms } from '@/lib/api/programs';
@@ -50,7 +51,9 @@ export default async function SkillPage({ params }) {
   if (resolved.config?.isPublished === false) notFound();
 
   const custom = resolved.config?.urlSlug?.trim();
-  if (custom) redirect(`/${custom}`);
+  // 308: the admin-set urlSlug IS this page's one home (the canonical below
+  // names it), so the move is permanent (D16, web audit round A).
+  if (custom) permanentRedirect(`/${custom}`);
 
   // No custom slug — render inline under /skill/<slug>.
   const { skill, config } = resolved;
@@ -137,10 +140,11 @@ export async function generateMetadata({ params }) {
     title,
     description,
     alternates: { canonical },
-    openGraph: {
+    openGraph: pageOpenGraph({
       title: shareTitle,
       description,
-      images: ogImage ? [{ url: ogImage }] : [],
-    },
+      url: canonical,
+      images: ogImage ? [{ url: ogImage }] : null,
+    }),
   };
 }

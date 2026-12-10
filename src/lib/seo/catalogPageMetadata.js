@@ -16,6 +16,7 @@
  */
 
 import { brandAwareTitle } from '@/lib/seo/brandAwareTitle';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 
 /**
  * @param {{ metaTitle?: string, name?: string, description?: string,
@@ -27,11 +28,13 @@ export function catalogPageMetadata({ metaTitle, name, description, ogImage, pag
     title,
     description: description || '',
     alternates: { canonical: pageUrl },
-    openGraph: {
+    // D14: through pageOpenGraph, so no image means the site default card
+    // (never `images: []`) and type / siteName / locale are always present.
+    openGraph: pageOpenGraph({
       title: base,
       description: description || '',
       url: pageUrl,
-      images: ogImage ? [{ url: ogImage }] : [],
-    },
+      images: ogImage ? [{ url: ogImage }] : null,
+    }),
   };
 }
