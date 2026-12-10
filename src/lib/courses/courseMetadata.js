@@ -1,5 +1,6 @@
 import { brandAwareTitle } from '@/lib/seo/brandAwareTitle';
 import { truncateForMeta } from '@/lib/seo/metaDescription';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 
 /**
  * The course detail page's metadata — public and private — from the resolved
@@ -33,12 +34,15 @@ export function courseMetadata({ course, extension, canonicalUrl, isPrivate = fa
     title,
     description,
     alternates: { canonical: canonicalUrl },
-    openGraph: {
+    // D14: og:type website, siteName and locale always; the course cover
+    // when there is one, otherwise the site default card (never `images: []`).
+    openGraph: pageOpenGraph({
+      type: 'website',
       title: base,
       description,
       url: canonicalUrl,
-      images: ogImage ? [{ url: ogImage }] : [],
-    },
+      images: ogImage ? [{ url: ogImage }] : null,
+    }),
     ...(isPrivate ? { robots: { index: false, follow: false } } : {}),
   };
 }

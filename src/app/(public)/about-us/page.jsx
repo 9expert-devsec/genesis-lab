@@ -1,3 +1,4 @@
+import { pageOpenGraph } from "@/lib/seo/ogImage";
 import AboutHero from "@/components/about/AboutHero";
 import StorySection from "@/components/about/StorySection";
 import ProofSection from "@/components/about/ProofSection";
@@ -46,7 +47,7 @@ export function generateMetadata() {
     description:
       "9Expert Learning Universe — ผู้นำด้านการอบรม Data, AI, Business และ Technology ในประเทศไทย",
     alternates: { canonical: CANONICAL_URL },
-    openGraph: { url: CANONICAL_URL },
+    openGraph: pageOpenGraph({ url: CANONICAL_URL }),
   };
 }
 

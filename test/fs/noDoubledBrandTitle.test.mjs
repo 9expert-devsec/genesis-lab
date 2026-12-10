@@ -52,7 +52,8 @@ function enclosingKey(code, index) {
     const c = code[i];
     if (c === '}') depth += 1;
     else if (c === '{') {
-      if (depth === 0) return code.slice(Math.max(0, i - 40), i).match(/(\w+)\s*:\s*$/)?.[1] ?? null;
+      // `openGraph: pageOpenGraph({` (D14) owns its object the same way `openGraph: {` does.
+      if (depth === 0) return code.slice(Math.max(0, i - 60), i).match(/(\w+)\s*:\s*(?:pageOpenGraph\(\s*)?$/)?.[1] ?? null;
       depth -= 1;
     }
   }
@@ -132,7 +133,7 @@ function shareTitleWiring(code) {
   const body = code.slice(gm, next < 0 ? code.length : next);
   const share = body.match(/const shareTitle\s*=\s*(`[^`]*`)\s*;/)?.[1] ?? null;
   const ret = body.slice(body.lastIndexOf('return {'));
-  const ogTitles = [...ret.matchAll(/\b(openGraph|twitter)\s*:\s*\{[^}]*?\btitle\s*(?::\s*([\w.]+))?\s*,/g)]
+  const ogTitles = [...ret.matchAll(/\b(openGraph|twitter)\s*:\s*(?:pageOpenGraph\(\s*)?\{[^}]*?\btitle\s*(?::\s*([\w.]+))?\s*,/g)]
     .map((m) => ({ key: m[1], value: m[2] ?? 'title' }));
   return { share, ogTitles };
 }
@@ -159,6 +160,9 @@ test('CONTROL: the og wiring check notices og:title left on the bare title', () 
   assert.deepEqual(shareTitleWiring(bare).ogTitles, [{ key: 'openGraph', value: 'title' }]);
   const wired = bare.replace('openGraph: { title,', 'openGraph: { title: shareTitle,');
   assert.deepEqual(shareTitleWiring(wired).ogTitles, [{ key: 'openGraph', value: 'shareTitle' }]);
+  // The D14 helper form is read the same way.
+  const helper = bare.replace('openGraph: { title,', 'openGraph: pageOpenGraph({ title,');
+  assert.deepEqual(shareTitleWiring(helper).ogTitles, [{ key: 'openGraph', value: 'title' }]);
 });
 
 test('CONTROL: absolute titles, og/twitter titles and brand-inside-the-name are exempt', () => {

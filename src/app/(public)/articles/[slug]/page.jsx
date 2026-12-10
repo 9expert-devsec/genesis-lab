@@ -1,6 +1,7 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import {
   getArticleBySlug,
+  getArticleSlugCaseInsensitive,
   getArticles,
   getArticlesByIds,
 } from '@/lib/actions/articles';
@@ -118,6 +119,10 @@ export default async function ArticleDetailPage({ params }) {
 
   const article = await getArticleBySlug(slug);
   if (!article) {
+    // D16: a wrong-case slug 308s to the ONE active article it names. Zero or
+    // several case-insensitive matches fall through to the 404 below.
+    const storedSlug = await getArticleSlugCaseInsensitive(slug);
+    if (storedSlug) permanentRedirect(`/articles/${encodeURIComponent(storedSlug)}`);
     // The raw (still percent-encoded) slug, so the row normalises the same
     // way the catch-all's pathFromSlug rows do.
     recordStaticNotFound(`/articles/${rawSlug}`);

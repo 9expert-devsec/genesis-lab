@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import Link from 'next/link';
 import {
   getActivePromotions, getSlugMap, getActiveBuilderPromotions,
@@ -22,6 +23,8 @@ export const metadata = {
   description:
     'รวมโปรโมชั่นและส่วนลดพิเศษสำหรับหลักสูตรอบรมจาก 9Expert Training',
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/promotions` },
+  // D14: own og:title (inherited from this page's <title>) and site-wide OG fields.
+  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/promotions` }),
 };
 
 /*

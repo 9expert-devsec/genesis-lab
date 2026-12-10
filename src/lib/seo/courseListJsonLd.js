@@ -41,7 +41,6 @@
  * rather than scanned for out of source text.
  */
 
-import { siteConfig } from '@/config/site';
 import { SITE_URL } from '@/lib/seo/siteUrl';
 import { homeGraphIds } from '@/lib/seo/homeJsonLd';
 import { courseListNode } from '@/lib/seo/courseNode';
@@ -50,22 +49,34 @@ import { courseListNode } from '@/lib/seo/courseNode';
 const PATH = '/training-course';
 
 /**
- * The `%s` half of this page's `<title>`, and the CollectionPage's `name`.
+ * This page's BREADCRUMB label (the second BreadcrumbList entry below).
+ *
+ * Until web-audit round A this was also the `%s` of the page's `<title>`. The
+ * page now carries a requested full title (TRAINING_COURSE_META_TITLE), so this
+ * constant names the breadcrumb only.
+ */
+export const TRAINING_COURSE_TITLE = 'หลักสูตรทั้งหมด';
+
+/**
+ * The page's FULL `<title>`, and the CollectionPage's `name`.
+ *
+ * Requested copy (web audit round A). It is an explicit exception to the site's
+ * ` | 9Expert Training` suffix: it ends in ` | 9Expert`, so page.jsx emits it as
+ * `title: { absolute }` and the root template does not apply.
  *
  * ── WHY THE PAGE IMPORTS ITS OWN TITLE FROM HERE ────────────────────────────
  * Two surfaces name this page: `metadata.title` in
- * app/(public)/training-course/page.jsx (which becomes `<title>` through the
- * root layout's template) and `CollectionPage.name` below. The rule homeJsonLd
- * keeps — structured data may not assert a title the page does not have — only
+ * app/(public)/training-course/page.jsx and `CollectionPage.name` below.
+ * Structured data may not assert a title the page does not have, which only
  * holds while those are ONE value, so the page reads this constant instead of
- * spelling the string a second time.
- *
- * It lives here rather than in page.jsx for the reason lib/seo/homeMeta.js
- * exists: this module is imported BY the page, so a constant defined in the page
- * would make this module import its own consumer. Same shape, same cycle, same
- * answer.
+ * spelling the string a second time. It lives here rather than in page.jsx
+ * because this module is imported BY the page (same reason as homeMeta.js).
  */
-export const TRAINING_COURSE_TITLE = 'หลักสูตรทั้งหมด';
+export const TRAINING_COURSE_META_TITLE = 'รวมคอร์สเรียนทักษะดิจิทัลสำหรับคนทำงาน | 9Expert';
+
+/** The page's meta description (requested copy, 160 characters, emitted as-is). */
+export const TRAINING_COURSE_META_DESCRIPTION =
+  'รวมคอร์สเรียน 7 ทักษะดิจิทัลสำหรับคนทำงาน เน้นการฝึกปฏิบัติผ่าน Workshop เพื่อพัฒนาความรู้และนำไปประยุกต์ใช้ต่อยอดการทำงานได้จริง ช่วยเพิ่มประสิทธิภาพในการทำงาน';
 
 /**
  * The breadcrumb label for the site root.
@@ -78,27 +89,6 @@ export const TRAINING_COURSE_TITLE = 'หลักสูตรทั้งหม
  * reader finds the second copy rather than discovering it.
  */
 export const HOME_BREADCRUMB_LABEL = 'หน้าแรก';
-
-/**
- * The page's full rendered `<title>`, composed the way the framework composes it.
- *
- * ── THE ONE DUPLICATION IN THIS FILE, STATED PLAINLY ────────────────────────
- * The root layout declares `title.template` as `%s | ${siteConfig.name}`
- * (src/app/layout.jsx). Next applies that to a child's `title` string, so the
- * text a reader and a crawler actually see is the composition below — and a
- * builder that emitted only the `%s` half would assert a title the page does not
- * have, which is the exact failure this rule exists to prevent.
- *
- * The template cannot be imported: layout.jsx is a route module that pulls in
- * fonts, the popup provider and the whole app shell. So the FORM is restated
- * here while both INPUTS stay single-sourced, and a test reads layout.jsx's
- * source and asserts the template is still this shape. If someone changes the
- * separator, that test goes red here rather than this file quietly describing a
- * title that no longer exists.
- */
-function renderedTitle() {
-  return `${TRAINING_COURSE_TITLE} | ${siteConfig.name}`;
-}
 
 /**
  * Build /training-course's `@graph`.
@@ -160,10 +150,10 @@ export function buildCourseListJsonLd(rows, siteUrl = SITE_URL) {
         '@type': 'CollectionPage',
         '@id': webPageId,
         url: canonicalUrl,
-        // The page's ACTUAL rendered <title>, composed from the same constant
-        // page.jsx puts in `metadata.title`, so structured data cannot assert a
-        // title the page does not have.
-        name: renderedTitle(),
+        // The page's ACTUAL <title>: the same constant page.jsx emits as
+        // `metadata.title.absolute`, so structured data cannot assert a title
+        // the page does not have.
+        name: TRAINING_COURSE_META_TITLE,
         inLanguage: 'th',
         isPartOf: { '@id': websiteId },
         about: { '@id': organizationId },

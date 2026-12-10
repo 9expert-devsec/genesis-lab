@@ -1,3 +1,4 @@
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import PortfolioHero from '@/components/portfolio/PortfolioHero';
 import PortfolioStats from '@/components/portfolio/PortfolioStats';
 import TrainingSection from '@/components/portfolio/TrainingSection';
@@ -14,7 +15,7 @@ export const metadata = {
     'ผลงานด้านการฝึกอบรม ที่ปรึกษา รางวัล และ Community ของ 9Expert Training ' +
     'สถาบันฝึกอบรมเทคโนโลยีชั้นนำที่ให้บริการองค์กรกว่า 5,000 แห่งทั่วประเทศ',
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/portfolio` },
-  openGraph: { url: `${process.env.NEXT_PUBLIC_SITE_URL}/portfolio` },
+  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/portfolio` }),
 };
 
 // Same hourly window as / and /about-us, which read the same getSiteStats();

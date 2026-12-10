@@ -1,4 +1,5 @@
 import { getPublishedMasterclasses } from '@/lib/masterclass/getMasterclass';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import { SITE_URL } from '@/lib/seo/siteUrl';
 import {
   MASTERCLASS_TITLE,
@@ -40,6 +41,9 @@ export const metadata = {
   description:
     'เรียนเข้มข้นแบบ Workshop เต็มวัน เฉพาะเสาร์-อาทิตย์ กลุ่มเล็ก ลงมือปฏิบัติจริงกับผู้เชี่ยวชาญ 9Expert',
   alternates: { canonical: CANONICAL_URL },
+  // D14: own og:title (inherited from this page's <title>), url and the
+  // site-wide OG fields — not the root's generic card.
+  openGraph: pageOpenGraph({ url: CANONICAL_URL }),
 };
 
 export default async function MasterclassListingPage() {

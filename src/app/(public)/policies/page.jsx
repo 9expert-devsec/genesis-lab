@@ -1,3 +1,4 @@
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import Link from 'next/link';
 import { PolicyHero } from '@/components/policies/PolicyHero';
 import { PolicyCardGrid } from '@/components/policies/PolicyCardGrid';
@@ -17,7 +18,7 @@ export const metadata = {
   description:
     'ศูนย์รวมเอกสารนโยบายและข้อกำหนดที่เกี่ยวข้องกับความเป็นส่วนตัว และการใช้บริการเว็บไซต์และบริการของ 9Expert',
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/policies` },
-  openGraph: { url: `${process.env.NEXT_PUBLIC_SITE_URL}/policies` },
+  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/policies` }),
 };
 
 /**

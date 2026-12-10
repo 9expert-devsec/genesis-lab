@@ -1,3 +1,4 @@
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policies/PolicyLayout';
 import { PolicyAccordion } from '@/components/policies/PolicyAccordion';
@@ -10,7 +11,7 @@ export const metadata = {
   title: `${policy.title} (${policy.titleEn})`,
   description: policy.blurb,
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/refund-policy` },
-  openGraph: { url: `${process.env.NEXT_PUBLIC_SITE_URL}/refund-policy` },
+  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/refund-policy` }),
 };
 
 /**

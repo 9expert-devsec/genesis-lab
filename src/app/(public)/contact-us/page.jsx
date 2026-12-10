@@ -1,3 +1,4 @@
+import { pageOpenGraph } from "@/lib/seo/ogImage";
 import ContactHero from "@/components/contact/ContactHero";
 import GetInTouchSection from "@/components/contact/GetInTouchSection";
 import VideoSection from "@/components/contact/VideoSection";
@@ -30,7 +31,7 @@ export function generateMetadata() {
     description:
       "ติดต่อ 9Expert Training โทร 02-219-4304 อาคารเอเวอร์กรีน เพลส ซอยวรฤทธิ์ ถนนพญาไท เขตราชเทวี กรุงเทพฯ",
     alternates: { canonical: CANONICAL_URL },
-    openGraph: { url: CANONICAL_URL },
+    openGraph: pageOpenGraph({ url: CANONICAL_URL }),
   };
 }
 

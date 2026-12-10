@@ -1,8 +1,8 @@
 'use client';
 
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { FieldGroup } from '@/components/registration/FieldGroup';
 import { phoneInputProps } from '@/lib/registration/phoneInputProps';
 import { useRevealFieldError } from '@/lib/registration/useRevealFieldError';
 
@@ -69,18 +69,5 @@ export function CoordinatorFields({ register, errors, isSubmitted }) {
         </span>
       </label>
     </section>
-  );
-}
-
-function FieldGroup({ label, error, required, children, className }) {
-  return (
-    <div className={className}>
-      <Label className="mb-1.5 block">
-        {label}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
-      </Label>
-      {children}
-      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
-    </div>
   );
 }

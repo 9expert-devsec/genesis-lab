@@ -1,3 +1,4 @@
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import Link from 'next/link';
 import { SiYoutube, SiGoogleanalytics, SiGoogleads, SiMeta, SiOpenai } from 'react-icons/si';
 import { PolicyLayout } from '@/components/policies/PolicyLayout';
@@ -11,7 +12,7 @@ export const metadata = {
   title: `${policy.title} (${policy.titleEn})`,
   description: policy.blurb,
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/cookie-policy` },
-  openGraph: { url: `${process.env.NEXT_PUBLIC_SITE_URL}/cookie-policy` },
+  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/cookie-policy` }),
 };
 
 /**

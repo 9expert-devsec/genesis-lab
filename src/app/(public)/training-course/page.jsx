@@ -12,9 +12,11 @@ import { siteCurrentYear } from '@/lib/articlePublishTime';
 import { getPageLinkability } from '@/lib/resolvePageSlug';
 import { SITE_URL } from '@/lib/seo/siteUrl';
 import {
-  TRAINING_COURSE_TITLE,
+  TRAINING_COURSE_META_TITLE,
+  TRAINING_COURSE_META_DESCRIPTION,
   buildCourseListJsonLd,
 } from '@/lib/seo/courseListJsonLd';
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 
 /**
  * The canonical URL of this page. ONE expression of the origin, shared with the
@@ -36,11 +38,19 @@ import {
 const CANONICAL_URL = `${SITE_URL}/training-course`;
 
 export const metadata = {
-  // The `%s` the root layout's template composes into `<title>`. Read from the
-  // JSON-LD module so the tag and CollectionPage.name are one value — see
-  // TRAINING_COURSE_TITLE for why the constant lives there and not here.
-  title: TRAINING_COURSE_TITLE,
+  // The FULL <title>, `{ absolute }` so the root template does not append
+  // ` | 9Expert Training` (requested exception, web audit round A). Read from
+  // the JSON-LD module so the tag and CollectionPage.name are one value — see
+  // TRAINING_COURSE_META_TITLE for why the constant lives there and not here.
+  // The description is the requested 160-character copy, emitted as written.
+  title: { absolute: TRAINING_COURSE_META_TITLE },
+  description: TRAINING_COURSE_META_DESCRIPTION,
   alternates: { canonical: CANONICAL_URL },
+  openGraph: pageOpenGraph({
+    url: CANONICAL_URL,
+    title: TRAINING_COURSE_META_TITLE,
+    description: TRAINING_COURSE_META_DESCRIPTION,
+  }),
 };
 
 export default async function Page() {

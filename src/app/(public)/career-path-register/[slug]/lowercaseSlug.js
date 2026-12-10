@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 /** Rebuild a page's `searchParams` as a `?query` string ('' when empty). */
 export function toQueryString(sp) {
@@ -22,7 +22,8 @@ export function toQueryString(sp) {
  * form — `suffix` is the step segment (e.g. '/step-1', or '' on the bare
  * entry point) — keeping the query string.
  *
- * `redirect()` from a page render is a 307, deliberately not permanent.
+ * `permanentRedirect()` — a 308. The lowercase slug is the one home of this
+ * URL, so the move is permanent (D16, web audit round A; was a 307).
  * No-op when the slug is already lowercase.
  */
 export async function redirectIfMixedCaseSlug(params, searchParams, suffix) {
@@ -30,5 +31,5 @@ export async function redirectIfMixedCaseSlug(params, searchParams, suffix) {
   const lower = slug.toLowerCase();
   if (lower === slug) return;
   const query = toQueryString(await searchParams);
-  redirect(`/career-path-register/${encodeURIComponent(lower)}${suffix}${query}`);
+  permanentRedirect(`/career-path-register/${encodeURIComponent(lower)}${suffix}${query}`);
 }

@@ -1,3 +1,4 @@
+import { pageOpenGraph } from '@/lib/seo/ogImage';
 import Link from 'next/link';
 import { BrandSection, Subsection } from './_components/BrandSection';
 import { SectionNavRail, SectionNavStrip } from './_components/SectionNav';
@@ -86,7 +87,7 @@ export const metadata = {
   description:
     'ศูนย์รวมอัตลักษณ์องค์กร 9Expert Training — Brand Story, โลโก้, หลักการใช้งาน, ระบบสี และไฟล์ต้นฉบับสำหรับดาวน์โหลด',
   alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/brand` },
-  openGraph: { url: `${process.env.NEXT_PUBLIC_SITE_URL}/brand` },
+  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/brand` }),
 };
 
 export default function BrandPage() {

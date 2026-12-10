@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -416,6 +416,13 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
   const trainingFormat     = watch('trainingFormat');
   const quotationCountry   = watch('quotationCountry');
   const participantsCount  = watch('participantsCount') ?? 15;
+  // D26: the three choice blocks below label a GROUP of controls, not one
+  // input, so each <Label> gets an id the group points at (aria-labelledby).
+  const participantsLabelId = useId();
+  const participantsCountId = useId();
+  const contentModeLabelId  = useId();
+  const trainingFormatLabelId = useId();
+  const trainingFormatErrorId = useId();
   const isTH               = quotationCountry === 'TH';
   const isOnsite           = trainingFormat === 'onsite';
   const isOnline           = trainingFormat === 'online';
@@ -470,10 +477,10 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
         {/* Participant count */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label className="mb-2 block">
+            <Label id={participantsLabelId} htmlFor={participantsCountId} className="mb-2 block">
               จำนวนผู้เข้าอบรม (โดยประมาณ) <span className="text-red-500">*</span>
             </Label>
-            <div className="flex items-center overflow-hidden rounded-9e-md border border-[var(--surface-border)] w-fit">
+            <div role="group" aria-labelledby={participantsLabelId} className="flex items-center overflow-hidden rounded-9e-md border border-[var(--surface-border)] w-fit">
               <button type="button"
                 onClick={() => setValue('participantsCount', clampParticipants(participantsCount - 1))}
                 /**
@@ -487,9 +494,12 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
                 className="flex h-10 w-10 items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent">
                 <Minus className="h-4 w-4" />
               </button>
-              <div className="flex h-10 min-w-[52px] items-center justify-center border-x border-[var(--surface-border)] px-3 text-sm font-bold tabular-nums text-[var(--text-primary)]">
+              {/* <output>, not <div>: a labelable element, so the label above
+                  binds to the value directly, and its implicit live region
+                  announces each −/+ change. Same classes, same look. */}
+              <output id={participantsCountId} className="flex h-10 min-w-[52px] items-center justify-center border-x border-[var(--surface-border)] px-3 text-sm font-bold tabular-nums text-[var(--text-primary)]">
                 {participantsCount}
-              </div>
+              </output>
               <button type="button"
                 /**
                  * clamp, not `Math.min(MAX, n + 1)`. A sessionStorage draft
@@ -512,12 +522,13 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
 
         {/* Content mode */}
         <div>
-          <Label className="mb-2 block">รูปแบบเนื้อหาที่ต้องการ</Label>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <Label id={contentModeLabelId} className="mb-2 block">รูปแบบเนื้อหาที่ต้องการ</Label>
+          {/* A single choice → radiogroup; each card is a radio. */}
+          <div role="radiogroup" aria-labelledby={contentModeLabelId} className="grid gap-3 sm:grid-cols-2">
             {CONTENT_MODES.map(({ value, label, desc, icon: Icon }) => {
               const active = contentMode === value;
               return (
-                <button key={value} type="button" onClick={() => setValue('contentMode', value)}
+                <button key={value} type="button" role="radio" aria-checked={active} onClick={() => setValue('contentMode', value)}
                   className={cn('flex flex-col gap-2 rounded-9e-lg border p-4 text-left transition-all',
                     active ? 'border-9e-brand bg-9e-brand/5 ring-2 ring-9e-brand/20' : 'border-[var(--surface-border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]')}>
                   <span className={cn('flex h-8 w-8 items-center justify-center rounded-9e-md',
@@ -561,14 +572,21 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
         {/* Training format — NOTHING is preselected, so both the venue block
             and the online block below stay hidden until the customer chooses. */}
         <div>
-          <Label className="mb-2 block">
+          <Label id={trainingFormatLabelId} className="mb-2 block">
             รูปแบบการอบรม<span className="ml-0.5 text-red-500">*</span>
           </Label>
-          <div className="grid gap-3 sm:grid-cols-2">
+          {/* A single, required choice → radiogroup; each card is a radio. */}
+          <div
+            role="radiogroup"
+            aria-labelledby={trainingFormatLabelId}
+            aria-required="true"
+            aria-describedby={errors.trainingFormat ? trainingFormatErrorId : undefined}
+            className="grid gap-3 sm:grid-cols-2"
+          >
             {TRAINING_FORMATS.map(({ value, label, desc, icon: Icon }) => {
               const active = trainingFormat === value;
               return (
-                <button key={value} type="button" onClick={() => setValue('trainingFormat', value)}
+                <button key={value} type="button" role="radio" aria-checked={active} onClick={() => setValue('trainingFormat', value)}
                   className={cn('flex flex-col gap-2 rounded-9e-lg border p-4 text-left transition-all',
                     active ? 'border-9e-brand bg-9e-brand/5 ring-2 ring-9e-brand/20' : 'border-[var(--surface-border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]')}>
                   <span className={cn('flex h-8 w-8 items-center justify-center rounded-9e-md',
@@ -584,7 +602,7 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
             })}
           </div>
           {errors.trainingFormat && (
-            <p className="mt-1.5 text-xs text-red-500">{errors.trainingFormat.message}</p>
+            <p id={trainingFormatErrorId} className="mt-1.5 text-xs text-red-500">{errors.trainingFormat.message}</p>
           )}
         </div>
 
