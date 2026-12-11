@@ -294,7 +294,11 @@ export default async function PromotionDetailPage({ params }) {
    * fields, and CustomPageView deliberately renders neither meta nor JSON-LD.
    */
   if (target === "custom") {
-    const jsonLdData = buildPageJsonLd(customPage, process.env.NEXT_PUBLIC_SITE_URL);
+    // Round D: the canonical this route emits, so the WebPage `url` is
+    // /promotions/<slug>, not the bare slug that 308s here.
+    const jsonLdData = buildPageJsonLd(customPage, process.env.NEXT_PUBLIC_SITE_URL, {
+      canonicalUrl: promotionDetailUrl(segment),
+    });
     // D13 (round C): the page's own JSON-LD is kept; a single WebPage gains a
     // `breadcrumb` reference rather than a second WebPage being emitted.
     return (

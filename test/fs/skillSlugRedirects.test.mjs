@@ -186,17 +186,17 @@ test('the config emits the batch at the SAME count the module declares', () => {
   assert.equal(inConfig.length, outlineRedirectEntries().length);
 });
 
-test('the config preserves each rule\'s destination and temporary status', () => {
-  // The seam could carry all 162 sources and still mangle where they point or
-  // what status they carry — `permanent` in particular is one key away from
-  // becoming a 308 nobody can recall.
+test('the config preserves each rule\'s destination and permanent (308) status', () => {
+  // The seam could carry all 391 sources and still mangle where they point or
+  // what status they carry. Round D (web audit D33) made these 308 on purpose;
+  // a 307 here would tell search engines to keep the stale PDF indexed.
   const declared = new Map(outlineRedirectEntries().map((e) => [e.source, e]));
   for (const rule of REDIRECTS) {
     if (!rule.source.startsWith('/sites/') && !rule.source.startsWith('/images/')) continue;
     const want = declared.get(rule.source);
     assert.ok(want, `config carries ${rule.source}, which the module does not declare`);
     assert.equal(rule.destination, want.destination, `${rule.source} points somewhere else`);
-    assert.equal(rule.permanent, false, `${rule.source} is not temporary`);
+    assert.equal(rule.permanent, true, `${rule.source} is not permanent`);
   }
 });
 
