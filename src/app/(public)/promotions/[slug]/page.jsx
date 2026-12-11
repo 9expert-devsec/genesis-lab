@@ -24,8 +24,29 @@ import { getCustomPageBySlug } from "@/lib/actions/customPages";
 import { CustomPageView } from "@/app/(public)/[...slug]/_components/CustomPageView";
 import { buildPageJsonLd } from "@/lib/customPages/buildPageJsonLd";
 import { truncateForMeta } from "@/lib/seo/metaDescription";
+import { PROMOTIONS_PATH, promotionDetailJsonLdDocuments } from "@/lib/seo/promotionJsonLd";
+import { serializeJsonLd } from "@/lib/writers/writerJsonLd";
 
 export const revalidate = 3600;
+
+/**
+ * The detail canonical — the same expression every generateMetadata branch
+ * below emits — reused as the BreadcrumbList's last `item` (D13).
+ */
+function promotionDetailUrl(segment) {
+  return `${process.env.NEXT_PUBLIC_SITE_URL}${PROMOTIONS_PATH}/${segment}`;
+}
+
+/** One `<script type="application/ld+json">` per document. */
+function JsonLdScripts({ docs }) {
+  return docs.map((doc, i) => (
+    <script
+      key={i}
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(doc) }}
+    />
+  ));
+}
 
 const THAI_MONTHS = [
   "มกราคม",
@@ -244,6 +265,12 @@ export default async function PromotionDetailPage({ params }) {
      */
     return (
       <div className="bg-[#F8FAFD] dark:bg-[#0D1B2A]">
+        <JsonLdScripts
+          docs={promotionDetailJsonLdDocuments({
+            pageUrl: promotionDetailUrl(segment),
+            title: builderPage.title,
+          })}
+        />
         <PageBuilderView page={builderPage} />
       </div>
     );
@@ -268,14 +295,17 @@ export default async function PromotionDetailPage({ params }) {
    */
   if (target === "custom") {
     const jsonLdData = buildPageJsonLd(customPage, process.env.NEXT_PUBLIC_SITE_URL);
+    // D13 (round C): the page's own JSON-LD is kept; a single WebPage gains a
+    // `breadcrumb` reference rather than a second WebPage being emitted.
     return (
       <div className="bg-[#F8FAFD] dark:bg-[#0D1B2A]">
-        {jsonLdData && (
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}
-          />
-        )}
+        <JsonLdScripts
+          docs={promotionDetailJsonLdDocuments({
+            pageUrl: promotionDetailUrl(segment),
+            title: customPage.title,
+            existing: jsonLdData,
+          })}
+        />
         <CustomPageView page={customPage} />
       </div>
     );
@@ -288,6 +318,12 @@ export default async function PromotionDetailPage({ params }) {
 
   return (
     <div className="bg-[#F8FAFD] dark:bg-[#0D1B2A]">
+      <JsonLdScripts
+        docs={promotionDetailJsonLdDocuments({
+          pageUrl: promotionDetailUrl(segment),
+          title: promotion.title,
+        })}
+      />
       {/* Hero image */}
 
       <article className="mx-auto max-w-[1200px] py-10 lg:py-14">

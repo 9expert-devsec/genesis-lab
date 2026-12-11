@@ -1,14 +1,24 @@
 import Link from "next/link";
 import { pageOpenGraph } from "@/lib/seo/ogImage";
 import { getActiveCareerPaths } from "@/lib/career-paths/getCareerPaths";
+import { renderedTitle } from "@/lib/seo/brandAwareTitle";
+import {
+  CAREER_PATH_LIST_PATH,
+  CAREER_PATH_LIST_TITLE,
+  buildCareerPathListJsonLd,
+} from "@/lib/seo/careerPathJsonLd";
+import { serializeJsonLd } from "@/lib/writers/writerJsonLd";
+
+/** The canonical, and the CollectionPage `url` (D13) — one value. */
+const PAGE_URL = `${process.env.NEXT_PUBLIC_SITE_URL}${CAREER_PATH_LIST_PATH}`;
 
 export const metadata = {
-  title: "เส้นทางอาชีพ",
+  title: CAREER_PATH_LIST_TITLE,
   description:
     "เส้นทางอาชีพด้านเทคโนโลยี พร้อมหลักสูตรแนะนำเพื่อพัฒนาทักษะที่ตลาดต้องการ",
-  alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/career-path-project` },
+  alternates: { canonical: PAGE_URL },
   // D14: own og:title (inherited from this page's <title>) and site-wide OG fields.
-  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/career-path-project` }),
+  openGraph: pageOpenGraph({ url: PAGE_URL }),
 };
 export const revalidate = 3600;
 
@@ -291,9 +301,21 @@ function CareerPathPromotionSection() {
 
 export default async function Page() {
   const paths = await getActiveCareerPaths();
+  // D13 (round C): CollectionPage + ItemList of the career-path cards below.
+  const jsonLd = buildCareerPathListJsonLd({
+    pageUrl: PAGE_URL,
+    name: renderedTitle(metadata.title),
+    paths,
+  });
 
   return (
     <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        />
+      )}
       <Hero count={paths.length} />
       <section className="mx-auto max-w-6xl px-4 py-12">
         {paths.length === 0 ? (

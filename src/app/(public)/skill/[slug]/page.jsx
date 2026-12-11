@@ -15,6 +15,10 @@ import { PROGRAM_ARTICLE_CARD_FIELDS, PROGRAM_ARTICLE_LIMIT } from '@/lib/articl
 import { buildProgramNames, buildSkillNames } from '@/lib/articleTaxonomy';
 import { SkillPageClient } from './_components/SkillPageClient';
 import { siteCurrentYear } from '@/lib/articlePublishTime';
+import { renderedTitle } from '@/lib/seo/brandAwareTitle';
+import { resolveHeroTitle } from '@/lib/pageHero';
+import { buildCategoryPageJsonLd, skillCourseRows } from '@/lib/seo/categoryPageJsonLd';
+import { serializeJsonLd } from '@/lib/writers/writerJsonLd';
 
 export const revalidate = 3600;
 
@@ -25,6 +29,20 @@ export const revalidate = 3600;
  */
 function skillRefId(skill) {
   return String(skill?.skill_id ?? skill?._id ?? '');
+}
+
+/**
+ * `metadata.title` and the canonical, shared by generateMetadata and the
+ * render's JSON-LD (D13) so CollectionPage name/url are these values, not
+ * re-spellings. Not exported: a page module may only export Next's own names.
+ */
+function skillPageTitle(skill, config) {
+  return config?.metaTitle?.trim() || `${skill.skill_name}`;
+}
+
+function skillPageCanonical(slug, config) {
+  const custom = config?.urlSlug?.trim();
+  return `${process.env.NEXT_PUBLIC_SITE_URL}/${custom || `skill/${slug}`}`;
 }
 
 function courseInSkill(course, skillId) {
@@ -94,7 +112,23 @@ export default async function SkillPage({ params }) {
     }))
     .filter((g) => g.courses.length > 0);
 
+  // D13 (round C): CollectionPage + ItemList of the course cards rendered,
+  // flattened in render order and de-duplicated by @id.
+  const jsonLd = buildCategoryPageJsonLd({
+    pageUrl: skillPageCanonical(slug, config),
+    name: renderedTitle(skillPageTitle(skill, config)),
+    breadcrumbName: resolveHeroTitle(config, skill?.skill_name),
+    rows: skillCourseRows(coursesByProgram),
+  });
+
   return (
+    <>
+    {jsonLd && (
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+    )}
     <SkillPageClient
       skill={skill}
       config={config}
@@ -109,6 +143,7 @@ export default async function SkillPage({ params }) {
       programNames={buildProgramNames(programsRes.items ?? [])}
       skillNames={buildSkillNames(skills)}
     />
+    </>
   );
 }
 
@@ -119,9 +154,7 @@ export async function generateMetadata({ params }) {
   if (!resolved) return {};
 
   const { skill, config } = resolved;
-  const title =
-    config?.metaTitle?.trim() ||
-    `${skill.skill_name}`;
+  const title = skillPageTitle(skill, config);
   // og:title gets no template, so the brand the root template adds to <title>
   // is restated here, once, from the same input.
   const shareTitle = `${title} | ${siteConfig.name}`;
@@ -133,8 +166,7 @@ export async function generateMetadata({ params }) {
   const ogImage = config?.ogImage?.trim() || skill.skilliconurl || '';
   // The page itself redirects to /<urlSlug> when the admin set one (see the
   // note on Page below), so the canonical names that URL; otherwise this one.
-  const custom = config?.urlSlug?.trim();
-  const canonical = `${process.env.NEXT_PUBLIC_SITE_URL}/${custom || `skill/${slug}`}`;
+  const canonical = skillPageCanonical(slug, config);
 
   return {
     title,

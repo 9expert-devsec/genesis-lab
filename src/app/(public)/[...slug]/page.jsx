@@ -111,6 +111,16 @@ import { PageBuilderView } from '@/components/pageBuilder/PageBuilderView';
 import { stripDraft } from '@/lib/pageBuilder/draftState';
 import { UTILITY_ROBOTS, isNoindexPageSlug } from '@/lib/seo/utilityRobots';
 import { toMetaDescription } from '@/lib/seo/metaDescription';
+import { segmentPageUrl, catalogPageTitle } from '@/lib/seo/catalogPageMetadata';
+import { renderedTitle } from '@/lib/seo/brandAwareTitle';
+import { resolveHeroTitle } from '@/lib/pageHero';
+import { buildCategoryPageJsonLd, skillCourseRows } from '@/lib/seo/categoryPageJsonLd';
+import {
+  buildCareerPathJsonLd,
+  careerPathCourseRows,
+  careerPathMetaTitle,
+} from '@/lib/seo/careerPathJsonLd';
+import { serializeJsonLd } from '@/lib/writers/writerJsonLd';
 
 /**
  * Catch-all route for legacy-style pattern URLs:
@@ -379,7 +389,7 @@ export async function generateMetadata({ params, searchParams }) {
   const segment = segmentFromSlug(slug);
   if (!segment) return {};
 
-  const pageUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/${segment}`;
+  const pageUrl = segmentPageUrl(process.env.NEXT_PUBLIC_SITE_URL, segment);
 
   // Program / skill custom-slug metadata. Cheap indexed probe first so
   // course-alias hits don't pay for the program/skill list fetches.
@@ -443,8 +453,7 @@ export async function generateMetadata({ params, searchParams }) {
   if (segment.endsWith('-career-path')) {
     const careerPath = await getCareerPathBySlug(segment);
     if (careerPath) {
-      const title =
-        `${careerPath.title} | เส้นทางอาชีพ`.trim();
+      const title = careerPathMetaTitle(careerPath);
       // D06 (R2): first non-empty of the two, cut on a word boundary by the
       // article helper instead of a mid-word .slice(0, 160).
       const description = toMetaDescription(careerPath.short_description, careerPath.tagline);
@@ -621,7 +630,28 @@ export default async function CatchAllPage({ params, searchParams }) {
   ) {
     const programData = await loadProgram(segment);
     if (programData) {
+      // D13 (round C): CollectionPage + ItemList of exactly the course cards
+      // rendered below. url = generateMetadata's canonical (same helper),
+      // name = the rendered <title> from the inputs generateMetadata uses.
+      const programJsonLd = buildCategoryPageJsonLd({
+        pageUrl: segmentPageUrl(process.env.NEXT_PUBLIC_SITE_URL, segment),
+        name: renderedTitle(
+          catalogPageTitle({
+            metaTitle: programData.config?.metaTitle,
+            name: programData.program.program_name,
+          }).title
+        ),
+        breadcrumbName: resolveHeroTitle(programData.config, programData.program?.program_name),
+        rows: programData.courses,
+      });
       return (
+        <>
+        {programJsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(programJsonLd) }}
+          />
+        )}
         <ProgramPageClient
           program={programData.program}
           config={programData.config}
@@ -636,12 +666,33 @@ export default async function CatchAllPage({ params, searchParams }) {
           programNames={programData.programNames}
           skillNames={programData.skillNames}
         />
+        </>
       );
     }
 
     const skillData = await loadSkill(segment);
     if (skillData) {
+      // D13 (round C): as the program branch; a course under two programs is
+      // listed once (de-duplicated by @id inside the builder).
+      const skillJsonLd = buildCategoryPageJsonLd({
+        pageUrl: segmentPageUrl(process.env.NEXT_PUBLIC_SITE_URL, segment),
+        name: renderedTitle(
+          catalogPageTitle({
+            metaTitle: skillData.config?.metaTitle,
+            name: skillData.skill.skill_name,
+          }).title
+        ),
+        breadcrumbName: resolveHeroTitle(skillData.config, skillData.skill?.skill_name),
+        rows: skillCourseRows(skillData.coursesByProgram),
+      });
       return (
+        <>
+        {skillJsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(skillJsonLd) }}
+          />
+        )}
         <SkillPageClient
           skill={skillData.skill}
           config={skillData.config}
@@ -656,6 +707,7 @@ export default async function CatchAllPage({ params, searchParams }) {
           programNames={skillData.programNames}
           skillNames={skillData.skillNames}
         />
+        </>
       );
     }
   }
@@ -667,11 +719,29 @@ export default async function CatchAllPage({ params, searchParams }) {
   if (segment.endsWith('-career-path')) {
     const careerPath = await getCareerPathBySlug(segment);
     if (!careerPath || careerPath.is_active === false) notFound();
-    const faqs = await getLocalFaqsForCourse(
-      'career_path',
-      careerPath.career_path_id
+    const [faqs, publicCoursesRes] = await Promise.all([
+      getLocalFaqsForCourse('career_path', careerPath.career_path_id),
+      listPublicCourses().catch(() => ({ items: [] })),
+    ]);
+    // D13 (round C): the path's courses, each resolved to its live public row
+    // so the Course @id is the canonical one (see lib/seo/careerPathJsonLd).
+    const careerPathJsonLd = buildCareerPathJsonLd({
+      pageUrl: segmentPageUrl(process.env.NEXT_PUBLIC_SITE_URL, segment),
+      name: renderedTitle(careerPathMetaTitle(careerPath)),
+      breadcrumbName: careerPath.title,
+      rows: careerPathCourseRows(careerPath, publicCoursesRes.items),
+    });
+    return (
+      <>
+        {careerPathJsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(careerPathJsonLd) }}
+          />
+        )}
+        <CareerPathDetail careerPath={careerPath} faqs={faqs} />
+      </>
     );
-    return <CareerPathDetail careerPath={careerPath} faqs={faqs} />;
   }
 
   /**

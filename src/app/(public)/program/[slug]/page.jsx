@@ -15,6 +15,10 @@ import { PROGRAM_ARTICLE_CARD_FIELDS, PROGRAM_ARTICLE_LIMIT } from '@/lib/articl
 import { buildProgramNames, buildSkillNames } from '@/lib/articleTaxonomy';
 import { ProgramPageClient } from './_components/ProgramPageClient';
 import { siteCurrentYear } from '@/lib/articlePublishTime';
+import { renderedTitle } from '@/lib/seo/brandAwareTitle';
+import { resolveHeroTitle } from '@/lib/pageHero';
+import { buildCategoryPageJsonLd } from '@/lib/seo/categoryPageJsonLd';
+import { serializeJsonLd } from '@/lib/writers/writerJsonLd';
 
 export const revalidate = 3600;
 
@@ -25,6 +29,20 @@ export const revalidate = 3600;
  */
 function programRefId(program) {
   return String(program?.program_id ?? program?._id ?? '');
+}
+
+/**
+ * `metadata.title` and the canonical, shared by generateMetadata and the
+ * render's JSON-LD (D13) so CollectionPage name/url are these values, not
+ * re-spellings. Not exported: a page module may only export Next's own names.
+ */
+function programPageTitle(program, config) {
+  return config?.metaTitle?.trim() || `${program.program_name}`;
+}
+
+function programPageCanonical(slug, config) {
+  const custom = config?.urlSlug?.trim();
+  return `${process.env.NEXT_PUBLIC_SITE_URL}/${custom || `program/${slug}`}`;
 }
 
 /**
@@ -100,7 +118,22 @@ export default async function ProgramPage({ params }) {
   );
   const courses = await enrichCoursesWithDetails(programCourses);
 
+  // D13 (round C): CollectionPage + ItemList of the course cards rendered.
+  const jsonLd = buildCategoryPageJsonLd({
+    pageUrl: programPageCanonical(slug, config),
+    name: renderedTitle(programPageTitle(program, config)),
+    breadcrumbName: resolveHeroTitle(config, program?.program_name),
+    rows: courses,
+  });
+
   return (
+    <>
+    {jsonLd && (
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+    )}
     <ProgramPageClient
       program={program}
       config={config}
@@ -115,6 +148,7 @@ export default async function ProgramPage({ params }) {
       programNames={buildProgramNames(programs)}
       skillNames={buildSkillNames(skillsRes.items ?? [])}
     />
+    </>
   );
 }
 
@@ -125,9 +159,7 @@ export async function generateMetadata({ params }) {
   if (!resolved) return {};
 
   const { program, config } = resolved;
-  const title =
-    config?.metaTitle?.trim() ||
-    `${program.program_name}`;
+  const title = programPageTitle(program, config);
   // og:title gets no template, so the brand the root template adds to <title>
   // is restated here, once, from the same input.
   const shareTitle = `${title} | ${siteConfig.name}`;
@@ -139,8 +171,7 @@ export async function generateMetadata({ params }) {
   const ogImage = config?.ogImage?.trim() || program.programiconurl || '';
   // The page itself redirects to /<urlSlug> when the admin set one (see the
   // note on Page below), so the canonical names that URL; otherwise this one.
-  const custom = config?.urlSlug?.trim();
-  const canonical = `${process.env.NEXT_PUBLIC_SITE_URL}/${custom || `program/${slug}`}`;
+  const canonical = programPageCanonical(slug, config);
 
   return {
     title,

@@ -19,11 +19,36 @@ import { brandAwareTitle } from '@/lib/seo/brandAwareTitle';
 import { pageOpenGraph } from '@/lib/seo/ogImage';
 
 /**
+ * The absolute URL of a single-segment page under the catch-all — what both
+ * `generateMetadata` (as the canonical) and the render (as the CollectionPage
+ * `url`) use, so the two are one derivation rather than two that agree.
+ *
+ * @param {string|undefined} origin the same origin the canonical always used
+ *   (process.env.NEXT_PUBLIC_SITE_URL at the call site)
+ * @param {string} segment the URL segment, no slashes
+ */
+export function segmentPageUrl(origin, segment) {
+  return `${origin}/${segment}`;
+}
+
+/**
+ * The listing page's `metadata.title` (and its OG base), from the same inputs
+ * generateMetadata passes. Exported so the page's CollectionPage `name` is
+ * composed from this value rather than re-spelled.
+ *
+ * @param {{ metaTitle?: string, name?: string }} input
+ * @returns {{ base: string, title: string | { absolute: string } }}
+ */
+export function catalogPageTitle({ metaTitle, name }) {
+  return brandAwareTitle(metaTitle?.trim() || `${name ?? ''}`);
+}
+
+/**
  * @param {{ metaTitle?: string, name?: string, description?: string,
  *           ogImage?: string, pageUrl: string }} input
  */
 export function catalogPageMetadata({ metaTitle, name, description, ogImage, pageUrl }) {
-  const { base, title } = brandAwareTitle(metaTitle?.trim() || `${name ?? ''}`);
+  const { base, title } = catalogPageTitle({ metaTitle, name });
   return {
     title,
     description: description || '',

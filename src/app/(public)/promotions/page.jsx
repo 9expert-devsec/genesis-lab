@@ -15,16 +15,26 @@ import { PromotionBannerCarousel } from '@/components/promotions/PromotionBanner
 // this file moved there; see that module's header for what they were getting
 // wrong and for the measurement that decided it.
 import { dateRangeLabel } from '@/lib/promotions/promotionDateLabel';
+import { renderedTitle } from '@/lib/seo/brandAwareTitle';
+import {
+  PROMOTIONS_PATH,
+  PROMOTIONS_TITLE,
+  buildPromotionListJsonLd,
+} from '@/lib/seo/promotionJsonLd';
+import { serializeJsonLd } from '@/lib/writers/writerJsonLd';
+
+/** The canonical, and the CollectionPage `url` (D13) — one value. */
+const PAGE_URL = `${process.env.NEXT_PUBLIC_SITE_URL}${PROMOTIONS_PATH}`;
 
 export const revalidate = 3600;
 
 export const metadata = {
-  title: 'โปรโมชัน',
+  title: PROMOTIONS_TITLE,
   description:
     'รวมโปรโมชั่นและส่วนลดพิเศษสำหรับหลักสูตรอบรมจาก 9Expert Training',
-  alternates: { canonical: `${process.env.NEXT_PUBLIC_SITE_URL}/promotions` },
+  alternates: { canonical: PAGE_URL },
   // D14: own og:title (inherited from this page's <title>) and site-wide OG fields.
-  openGraph: pageOpenGraph({ url: `${process.env.NEXT_PUBLIC_SITE_URL}/promotions` }),
+  openGraph: pageOpenGraph({ url: PAGE_URL }),
 };
 
 /*
@@ -110,9 +120,21 @@ export default async function PromotionsListPage() {
   // Read-time union of the three sources — see lib/promotions/promotionCards.js
   // for the ordering rules. /api/mcp list_live_promotions lists these same cards.
   const cards = buildPromotionCards({ promotions, slugMap, builderPromotions, customPromotions });
+  // D13 (round C): CollectionPage + ItemList of exactly the cards rendered below.
+  const jsonLd = buildPromotionListJsonLd({
+    pageUrl: PAGE_URL,
+    name: renderedTitle(metadata.title),
+    cards,
+  });
 
   return (
     <div className="bg-[#F8FAFD] dark:bg-9e-border">
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        />
+      )}
       {/* Hero — same gradient pattern as /training-course */}
       <section className="relative overflow-hidden bg-gradient-to-r from-[#005CFF] to-[#48B0FF] py-12 dark:bg-gradient-to-b dark:from-[#0a1628] dark:to-[#0d1e36] md:py-16">
         <div
