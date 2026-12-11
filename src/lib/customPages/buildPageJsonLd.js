@@ -13,8 +13,14 @@
  * rawOverride flag is on with invalid JSON. Callers should treat `null`
  * as "render nothing" and lean on validatePageJsonLd() for the human-facing
  * status.
+ *
+ * `options.canonicalUrl` — the page's real canonical, when the CALLER owns it.
+ * A promotion-type page lives at /promotions/<slug> and its route emits that
+ * as `<link rel="canonical">`, so the bare `<site>/<slug>` fallback below would
+ * name a URL that 308s away (web audit round D). Omitted by every other caller,
+ * which keeps the old rule exactly: stored canonicalUrl, else `<site>/<slug>`.
  */
-export function buildPageJsonLd(page, siteUrl = 'https://9experttraining.com') {
+export function buildPageJsonLd(page, siteUrl = 'https://9experttraining.com', options = {}) {
   if (!page?.jsonLd?.enabled) return null;
   if (page.status !== 'published') return null;
 
@@ -29,7 +35,7 @@ export function buildPageJsonLd(page, siteUrl = 'https://9experttraining.com') {
   }
 
   const ov = page.jsonLd.overrides ?? {};
-  const canonicalUrl = page.canonicalUrl || `${siteUrl}/${page.slug}`;
+  const canonicalUrl = options.canonicalUrl || page.canonicalUrl || `${siteUrl}/${page.slug}`;
   const publisherName = '9Expert Training';
 
   const datePublished = ov.datePublished

@@ -23,14 +23,15 @@ import {
  * is exactly the false green this suite has been bitten by before.
  */
 
-test('the table is 151 rows — the reviewed size of the batch', () => {
-  // 159 were supplied; 8 are HELD because their destination files do not exist
-  // (four courses, both languages). See the module header.
-  assert.equal(OUTLINE_REDIRECT_ROWS.length, 151);
+test('the table is 379 rows — the reviewed size of the batch', () => {
+  // 151 from round OUT-RDR (159 supplied, 8 HELD — their source paths were
+  // never recorded) + 228 revision rows derived in round D (rule a). See the
+  // module header.
+  assert.equal(OUTLINE_REDIRECT_ROWS.length, 379);
 });
 
-test('the table expands to 162 entries — 151 rows plus 11 encoded twins', () => {
-  assert.equal(outlineRedirectEntries().length, 162);
+test('the table expands to 391 entries — 379 rows plus 12 encoded twins', () => {
+  assert.equal(outlineRedirectEntries().length, 391);
 });
 
 test('CONTROL: dropping one space-free row moves both counts', () => {
@@ -40,17 +41,36 @@ test('CONTROL: dropping one space-free row moves both counts', () => {
   // is only true for space-free rows.
   const [first, ...short] = OUTLINE_REDIRECT_ROWS;
   assert.ok(!first.source.includes(' '), 'the first row gained a space; pick another');
-  assert.equal(short.length, 150);
-  assert.equal(outlineRedirectEntries(short).length, 161);
+  assert.equal(short.length, 378);
+  assert.equal(outlineRedirectEntries(short).length, 390);
 });
 
-test('every source is unique, and so is every destination', () => {
-  // One legacy URL cannot redirect to two places, and two legacy URLs sharing a
-  // destination would mean the mapping sheet collapsed two courses into one.
+/** Round D's rule (a): a source minus `.pdf`(s) and one trailing revision `_<n>`/`-<n>`. */
+const revisionStem = (source) => {
+  const i = source.lastIndexOf('/');
+  return source.slice(0, i + 1)
+    + source.slice(i + 1).replace(/(\.pdf)+$/i, '').replace(/[_-]\d{1,2}$/, '');
+};
+
+test('every source is unique; rows sharing a destination are revisions of ONE file', () => {
+  // One legacy URL cannot redirect to two places. Since round D a destination
+  // IS shared — by every Drupal revision of the same file — but only by those:
+  // two different stems on one destination would mean two courses collapsed.
   const sources = OUTLINE_REDIRECT_ROWS.map((r) => r.source);
-  const destinations = OUTLINE_REDIRECT_ROWS.map((r) => r.destination);
   assert.equal(new Set(sources).size, sources.length, 'a source appears twice');
-  assert.equal(new Set(destinations).size, destinations.length, 'a destination appears twice');
+  const stemsByDest = new Map();
+  for (const r of OUTLINE_REDIRECT_ROWS) {
+    (stemsByDest.get(r.destination) ?? stemsByDest.set(r.destination, new Set()).get(r.destination))
+      .add(revisionStem(r.source));
+  }
+  const mixed = [...stemsByDest].filter(([, stems]) => stems.size > 1).map(([d]) => d);
+  assert.deepEqual(mixed, [], 'a destination is shared by two different files');
+});
+
+test('CONTROL: two different files on one destination ARE reported', () => {
+  assert.notEqual(revisionStem('/x/a-outline_th_3.pdf'), revisionStem('/x/b-outline_th_0.pdf'));
+  assert.equal(revisionStem('/x/a-outline_th_3.pdf'), revisionStem('/x/a-outline_th.pdf'));
+  assert.equal(revisionStem('/x/a-eng.pdf.pdf'), revisionStem('/x/a-eng_2.pdf'));
 });
 
 test('CONTROL: a duplicated source IS detected', () => {
@@ -60,17 +80,17 @@ test('CONTROL: a duplicated source IS detected', () => {
 
 // ── the status code ─────────────────────────────────────────────────────────
 
-test('every entry is TEMPORARY — none is a 308', () => {
-  // A permanent redirect published to a URL printed on a flyer is cached in
-  // browsers and effectively unrecallable. These stay 307 until someone
-  // deliberately flips PERMANENT.
-  assert.equal(PERMANENT, false);
-  assert.deepEqual(outlineRedirectEntries().filter((e) => e.permanent !== false), []);
+test('every entry is PERMANENT — all 308', () => {
+  // Flipped in round D: web audit D33 requires 308, because a 307 tells search
+  // engines to keep the stale PDF indexed. A 308 is cached in browsers and is
+  // not recallable — review a batch before it ships.
+  assert.equal(PERMANENT, true);
+  assert.deepEqual(outlineRedirectEntries().filter((e) => e.permanent !== true), []);
 });
 
-test('CONTROL: a single permanent entry IS reported', () => {
-  const poisoned = outlineRedirectEntries().map((e, i) => (i === 7 ? { ...e, permanent: true } : e));
-  assert.equal(poisoned.filter((e) => e.permanent !== false).length, 1);
+test('CONTROL: a single temporary entry IS reported', () => {
+  const poisoned = outlineRedirectEntries().map((e, i) => (i === 7 ? { ...e, permanent: false } : e));
+  assert.equal(poisoned.filter((e) => e.permanent !== true).length, 1);
 });
 
 // ── the encoding rule ───────────────────────────────────────────────────────
@@ -83,13 +103,13 @@ test('both spellings exist for every source containing a space, and only those',
   const entries = outlineRedirectEntries();
   const sources = new Set(entries.map((e) => e.source));
   const spaced = OUTLINE_REDIRECT_ROWS.filter((r) => r.source.includes(' '));
-  assert.equal(spaced.length, 11);
+  assert.equal(spaced.length, 12);
   for (const row of spaced) {
     assert.ok(sources.has(row.source), `decoded spelling missing for ${row.source}`);
     assert.ok(sources.has(encodeSource(row.source)), `encoded spelling missing for ${row.source}`);
   }
   assert.equal(
-    entries.filter((e) => e.source.includes('%20')).length, 11,
+    entries.filter((e) => e.source.includes('%20')).length, 12,
     'an encoded rule exists for a source that has no space'
   );
 });

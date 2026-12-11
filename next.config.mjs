@@ -17,6 +17,8 @@ import { LEGACY_BLOB_FILES } from './src/lib/legacyBlobFiles.mjs';
 import { webrootRewrites } from './src/lib/webrootDocuments.mjs';
 import { pageCatalogRewrites } from './src/lib/pageCatalogPaths.mjs';
 import { outlineRedirectEntries } from './src/lib/legacyOutlineRedirects.mjs';
+import { outlineCanonicalHeaders, outlineCanonicalOrigin } from './src/lib/outlineCanonicals.mjs';
+import { OUTLINE_CANONICALS } from './src/lib/outlineCanonicals.generated.mjs';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -769,6 +771,15 @@ const nextConfig = {
       // actual fix was to stop asking for a negotiated response at all: see
       // src/lib/legacyTransforms.mjs. Fixed transformations come back `public`
       // with no `Vary` and cache normally, so nothing needs to be overridden.
+
+      // ── Link: rel="canonical" on every current outline PDF (D33) ──────────
+      // Google ranked outline PDFs above the course pages they describe. The
+      // header names the page the PDF belongs to. One exact-path rule per file,
+      // from the GENERATED manifest (npm run outline-canonicals) — the /files/
+      // rewrite has no handler that could set a header. The origin is
+      // siteConfig.url's expression (src/config/site.js cannot be imported
+      // here); test/pure/outlineCanonicals pins that the two agree.
+      ...outlineCanonicalHeaders(OUTLINE_CANONICALS, outlineCanonicalOrigin()),
     ];
   },
 };
