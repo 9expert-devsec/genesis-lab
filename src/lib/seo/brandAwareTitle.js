@@ -50,3 +50,19 @@ export function brandAwareTitle(value) {
   }
   return { base, title: base };
 }
+
+/**
+ * The `<title>` the framework actually renders for a `metadata.title` value: a
+ * plain string goes through the root template, `{ absolute }` does not.
+ *
+ * For JSON-LD `name` fields, which must equal the page's real `<title>`. Taking
+ * the SAME value the page hands to `metadata.title` — not a re-spelling of it —
+ * is what keeps the two from drifting.
+ *
+ * @param {string | { absolute: string }} title a `metadata.title` value
+ * @returns {string}
+ */
+export function renderedTitle(title) {
+  if (title && typeof title === 'object') return String(title.absolute ?? '');
+  return `${title ?? ''}${TITLE_BRAND_SUFFIX}`;
+}
