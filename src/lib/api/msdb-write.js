@@ -208,3 +208,62 @@ export async function msdbPutArticleSnapshot(snapshot) {
   }
   return { status: res.status, body };
 }
+
+// ── Masterclass-course snapshot sync ───────────────────────────────────────
+//
+// The same contract as the article sync above, for a different endpoint and
+// key: PUT ${AI_API_BASE}/masterclass-courses/sync, header `x-sync-key` =
+// MSDB_MASTERCLASS_SYNC_KEY (never AI_API_KEY, never the article key), body
+// `{ synced_at, items }` (lib/masterclass/msdbSnapshot.js). MSDB answers 409
+// for an empty snapshot; MsdbSyncError carries its status and body verbatim.
+// FAILS CLOSED: without MSDB_MASTERCLASS_SYNC_KEY nothing is sent.
+
+const MASTERCLASS_SYNC_TIMEOUT_MS = 30_000;
+
+/**
+ * @param {{ synced_at: string, items: object[] }} snapshot
+ * @returns {Promise<{ status: number, body: any }>} MSDB's 2xx answer
+ */
+export async function msdbPutMasterclassSnapshot(snapshot) {
+  const syncKey = process.env.MSDB_MASTERCLASS_SYNC_KEY;
+  if (!syncKey) {
+    throw new Error('[msdb-write] MSDB_MASTERCLASS_SYNC_KEY is not set; refusing to send the masterclass snapshot.');
+  }
+  const path = '/masterclass-courses/sync';
+  let res;
+  try {
+    res = await fetchWithTimeout(
+      BASE + path,
+      {
+        method: 'PUT',
+        headers: {
+          'x-sync-key':   syncKey,
+          'content-type': 'application/json',
+          'accept':       'application/json',
+        },
+        body: JSON.stringify(snapshot),
+        cache: 'no-store',
+      },
+      MASTERCLASS_SYNC_TIMEOUT_MS
+    );
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`[msdb-write] PUT ${path} timed out after ${MASTERCLASS_SYNC_TIMEOUT_MS}ms`);
+    }
+    throw err;
+  }
+
+  const text = await res.text().catch(() => '');
+  let body = text;
+  if (text) {
+    try { body = JSON.parse(text); } catch { /* keep raw text */ }
+  }
+  if (!res.ok) {
+    const detail =
+      (body && typeof body === 'object' && (body.error || body.message)) ||
+      String(text).slice(0, 500) ||
+      res.statusText;
+    throw new MsdbSyncError(`[msdb-write] PUT ${path} → ${res.status} ${detail}`, res.status, body);
+  }
+  return { status: res.status, body };
+}
