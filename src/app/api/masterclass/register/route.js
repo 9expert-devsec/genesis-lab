@@ -5,6 +5,7 @@ import MasterclassRegistration from '@/models/MasterclassRegistration';
 import MasterclassCourse   from '@/models/MasterclassCourse';
 import { resolveBatchPrice } from '@/lib/masterclass/getMasterclass';
 import { isQuoteEnabled }    from '@/lib/masterclass/quoteAccess';
+import { batchDateText }     from '@/lib/masterclass/batchDateLabel';
 import { computePricing }    from '@/lib/pricing';
 import { headers }           from 'next/headers';
 import { refNo } from '@/lib/refNo';
@@ -105,7 +106,8 @@ export async function POST(req) {
       batch_id:         batchId,
       course_title:     course.title_th,
       batch_label:      batch.batch_label || `รุ่นที่ ${batch.batch_no}`,
-      batch_date_label: batch.dates?.[0]?.day_label ?? '',
+      // Every training day (Thai). Existing registrations keep what they stored.
+      batch_date_label: batchDateText(batch.dates),
       venue_name:       batch.venue_name ?? '',
 
       // Coordinator

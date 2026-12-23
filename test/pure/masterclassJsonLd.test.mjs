@@ -270,6 +270,24 @@ test('hasCourseInstance still carries dates, mode, location and both offers', ()
   assert.equal(instance.offers.length, 2);
 });
 
+test('startDate/endDate are the earliest and latest day even when dates are unsorted', () => {
+  const base = course();
+  const unsorted = course({
+    batches: [{
+      ...base.batches[0],
+      dates: [
+        { date: '2026-11-09T00:00:00.000Z' },
+        { date: '2026-11-15T00:00:00.000Z' },
+        { date: '2026-11-08T00:00:00.000Z' },
+      ],
+    }],
+  });
+  const instance = nodeOfType(generateMasterclassJsonLd(unsorted, INSTRUCTORS, FAQS), 'Course')
+    .hasCourseInstance[0];
+  assert.equal(instance.startDate, '2026-11-08T09:00:00+07:00');
+  assert.equal(instance.endDate, '2026-11-15T16:00:00+07:00');
+});
+
 test('the offers still carry price, currency and priceValidUntil', () => {
   const [eb, regular] = nodeOfType(generateMasterclassJsonLd(course(), INSTRUCTORS, FAQS), 'Course')
     .hasCourseInstance[0].offers;

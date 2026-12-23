@@ -19,6 +19,7 @@ import {
 import { InvoiceFields } from "@/components/registration/InvoiceFields";
 import { computePricing, formatTHB } from "@/lib/pricing";
 import { isQuoteEnabled } from "@/lib/masterclass/quoteAccess";
+import { batchDateText } from "@/lib/masterclass/batchDateLabel";
 import { CountdownTimer } from "../../../_components/CountdownTimer";
 import { cn } from "@/lib/utils";
 import { sanitizeRichHtml, sanitizeBasicHtml } from "@/lib/sanitizeRichHtml";
@@ -149,9 +150,9 @@ function BatchSummary({ course, batch }) {
       <p className="mt-1 text-sm text-gray-500">
         {batch.batch_label || `รุ่นที่ ${batch.batch_no}`}
       </p>
-      {batch.dates?.[0]?.day_label && (
+      {batchDateText(batch.dates) && (
         <p className="mt-1 text-sm text-9e-navy dark:text-white">
-          {batch.dates[0].day_label}
+          {batchDateText(batch.dates)}
         </p>
       )}
       {batch.venue_name && (
@@ -1953,7 +1954,7 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
                 />
                 <ReadRow
                   label="วันที่"
-                  value={batch.dates?.[0]?.day_label || "—"}
+                  value={batchDateText(batch.dates) || "—"}
                 />
                 <ReadRow label="สถานที่" value={batch.venue_name || "—"} />
               </Section>

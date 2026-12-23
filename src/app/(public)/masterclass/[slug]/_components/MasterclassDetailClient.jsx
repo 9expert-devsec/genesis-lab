@@ -22,6 +22,11 @@ import { setOccupiedBox, clearOccupiedBox } from "@/lib/viewportBottomInset";
 import { stickyBarOccupancyHeight } from "@/lib/stickyBarOccupancy";
 import { sanitizeRichHtml } from "@/lib/sanitizeRichHtml";
 import { MasterclassInstructors } from "./MasterclassInstructors";
+import {
+  batchDays,
+  formatBatchDays,
+  isWeekendOnly,
+} from "@/lib/masterclass/batchDateLabel";
 
 const LEVEL_MAP = {
   beginner: "Beginner",
@@ -30,26 +35,10 @@ const LEVEL_MAP = {
 };
 
 /**
- * Format a batch date to English: "Sat, 20 Jun 2026"
- * Falls back to day_label if date field is unavailable.
- */
-function formatBatchDate(dateStr) {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("en-GB", {
-    weekday: "short", // "Sat"
-    day: "numeric", // "20"
-    month: "short", // "Jun"
-    year: "numeric", // "2026"
-  })
-  .replace("Sept", "Sep") // fix "Sept" to "Sep";
-}
-
-/**
  * Format an Early Bird deadline to English: "21 Aug 2026".
  *
- * en-GB with a Gregorian year so it matches formatBatchDate on the same card —
+ * en-GB with a Gregorian year so it matches the batch date (formatBatchDays,
+ * lib/masterclass/batchDateLabel) on the same card —
  * never th-TH / Buddhist era, or the card would show both 2026 and 2569.
  * No weekday: unlike the training date, a deadline's weekday carries no meaning.
  * timeZone is pinned because this component server-renders under UTC in
@@ -109,12 +98,16 @@ export function MasterclassDetailClient({
     course.batches?.filter((b) => b.status !== "cancelled") ?? [];
 
   const openBatches = visibleBatches.filter((b) => b.status === "open");
+  // By each batch's earliest Bangkok day, whatever order the admin typed the
+  // days in. A batch with no usable day sorts LAST rather than as the epoch.
+  const firstDay = (batch) => batchDays(batch.dates)[0]?.utc ?? Infinity;
   const earliestOpenBatch =
     openBatches.length > 0
-      ? [...openBatches].sort(
-          (a, b) =>
-            new Date(a.dates?.[0]?.date ?? 0) - new Date(b.dates?.[0]?.date ?? 0)
-        )[0]
+      ? [...openBatches].sort((a, b) => {
+          const fa = firstDay(a);
+          const fb = firstDay(b);
+          return fa === fb ? 0 : fa < fb ? -1 : 1;
+        })[0]
       : null;
 
   // [A] Hero cover slider — ordered slide list (same rule as the course detail page):
@@ -424,8 +417,8 @@ export function MasterclassDetailClient({
               )}
 
               <div className="relative z-10 p-4 md:p-6">
-                <div className="flex flex-row items-center justify-between">
-                  <div className="flex flex-col gap-1">
+                <div className="flex flex-row items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
                     {/* Top row: batch label + date */}
                     <p
                       className={`text-xs md:text-base font-semibold ${
@@ -436,20 +429,22 @@ export function MasterclassDetailClient({
                     >
                       {batch.batch_label || `รุ่นที่ ${batch.batch_no}`} 
                     </p>
-                    {batch.dates?.[0]?.date && (
+                    {formatBatchDays(batch.dates, { weekday: true }) && (
                       <p
-                        className={` text-lg md:text-[28px] font-bold ${
+                        className={`text-lg md:text-[28px] font-bold break-words ${
                           batch.is_early_bird
                             ? "text-white"
                             : "text-9e-navy dark:text-white"
                         }`}
                       >
-                        {formatBatchDate(batch.dates[0].date)}
+                        {formatBatchDays(batch.dates, { weekday: true })}
                       </p>
                     )}
-                    <p className={`text-sm font-bold md:text-[18px] ${batch.is_early_bird ? "text-9e-air" : "text-9e-slate-dp-50 dark:text-white"}`}>
-                      [Weekend Only]
-                    </p>
+                    {isWeekendOnly(batch.dates) && (
+                      <p className={`text-sm font-bold md:text-[18px] ${batch.is_early_bird ? "text-9e-air" : "text-9e-slate-dp-50 dark:text-white"}`}>
+                        [Weekend Only]
+                      </p>
+                    )}
                     <p
                       className={`text-sm md:text-[18px] ${
                         batch.is_early_bird
@@ -470,9 +465,9 @@ export function MasterclassDetailClient({
                     </p>
                   </div>
 
-                  <div className="flex flex-col gap-1 items-end">
+                  <div className="flex shrink-0 flex-col gap-1 items-end">
                     <span
-                      className={`text-3xl md:text-[40px] font-bold  ${
+                      className={`whitespace-nowrap text-3xl md:text-[40px] font-bold  ${
                         batch.is_early_bird
                           ? "bg-gradient-to-r from-9e-air to-9e-brand bg-clip-text text-transparent"
                           : "text-9e-navy dark:text-white"

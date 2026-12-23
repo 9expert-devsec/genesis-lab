@@ -6,6 +6,7 @@ import MasterclassCourse   from '@/models/MasterclassCourse';
 import MasterclassBatch    from '@/models/MasterclassBatch';
 import { requireAdmin }    from '@/lib/actions/auth';
 import { sanitizeRichHtml, sanitizeBasicHtml } from '@/lib/sanitizeRichHtml';
+import { revalidateMasterclassPublic } from '@/lib/masterclass/revalidatePublic';
 
 function serialize(v) {
   return v == null ? v : JSON.parse(JSON.stringify(v));
@@ -106,6 +107,23 @@ export async function deleteMasterclassCourse(id) {
 
 // ── MasterclassBatch ──────────────────────────────────────────────────────────
 
+/**
+ * Batch days are stored ascending by `date`, so every reader that still walks
+ * the array in order sees the first day first. Entries without a usable date
+ * keep their relative order at the end (Array#sort is stable).
+ */
+function sortBatchDates(dates) {
+  const time = (entry) => {
+    const t = entry?.date ? new Date(entry.date).getTime() : NaN;
+    return Number.isNaN(t) ? Infinity : t;
+  };
+  return [...dates].sort((a, b) => {
+    const ta = time(a);
+    const tb = time(b);
+    return ta === tb ? 0 : ta < tb ? -1 : 1;
+  });
+}
+
 export async function createMasterclassBatch(courseId, data) {
   await requireAdmin('masterclass');
   await dbConnect();
@@ -127,8 +145,10 @@ export async function createMasterclassBatch(courseId, data) {
   if (typeof data.preparation_html === 'string') {
     data.preparation_html = sanitizeRichHtml(data.preparation_html);
   }
+  if (Array.isArray(data.dates)) data.dates = sortBatchDates(data.dates);
   const doc = await MasterclassBatch.create({ ...data, course_id: courseId });
   revalidatePath(ADMIN_COURSE_PATH);
+  await revalidateMasterclassPublic(courseId);
   return { ok: true, id: String(doc._id) };
 }
 
@@ -154,16 +174,21 @@ export async function updateMasterclassBatch(batchId, data) {
     data.preparation_html = sanitizeRichHtml(data.preparation_html);
   }
 
+  // Only when the update carries `dates`; an update without it leaves them.
+  if (Array.isArray(data.dates)) data.dates = sortBatchDates(data.dates);
+
   await MasterclassBatch.findByIdAndUpdate(batchId, { $set: data });
   revalidatePath(ADMIN_COURSE_PATH);
+  await revalidateMasterclassPublic(existing.course_id);
   return { ok: true };
 }
 
 export async function deleteMasterclassBatch(batchId) {
   await requireAdmin('masterclass');
   await dbConnect();
-  await MasterclassBatch.findByIdAndDelete(batchId);
+  const deleted = await MasterclassBatch.findByIdAndDelete(batchId).lean();
   revalidatePath(ADMIN_COURSE_PATH);
+  await revalidateMasterclassPublic(deleted?.course_id);
   return { ok: true };
 }
 
