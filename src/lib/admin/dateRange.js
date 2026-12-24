@@ -64,11 +64,17 @@ const first = (v) => (Array.isArray(v) ? v[0] : v);
  *                                  with a notice (`error`) saying so
  *   - `to` after today           → clamped to today (there is no data yet)
  *
+ * `defaultDays` (optional, one of RANGE_PRESETS) is the preset used when the
+ * URL names none — and the fallback for an unusable custom range. It defaults
+ * to DEFAULT_RANGE, so the two existing callers are unchanged; the marketing
+ * report passes 90.
+ *
  * @returns {{ mode: 'preset'|'custom', days: number, from: string, to: string,
  *             group: 'day'|'week', error: string|null,
  *             input: { from: string, to: string } }}
  */
-export function parseDateRange(sp, today) {
+export function parseDateRange(sp, today, { defaultDays = DEFAULT_RANGE } = {}) {
+  const fallback = RANGE_PRESETS.includes(defaultDays) ? defaultDays : DEFAULT_RANGE;
   const group = first(sp?.group) === 'week' ? 'week' : 'day';
   const rawFrom = String(first(sp?.from) ?? '').trim();
   const rawTo = String(first(sp?.to) ?? '').trim();
@@ -87,10 +93,10 @@ export function parseDateRange(sp, today) {
   if (rawFrom || rawTo) {
     const from = parseIsoDate(rawFrom);
     let to = parseIsoDate(rawTo);
-    if (!from || !to) return preset(DEFAULT_RANGE, 'วันที่ไม่ถูกต้อง — ระบุทั้งวันเริ่มต้นและวันสิ้นสุด');
-    if (from > to) return preset(DEFAULT_RANGE, 'วันเริ่มต้นต้องไม่อยู่หลังวันสิ้นสุด');
+    if (!from || !to) return preset(fallback, 'วันที่ไม่ถูกต้อง — ระบุทั้งวันเริ่มต้นและวันสิ้นสุด');
+    if (from > to) return preset(fallback, 'วันเริ่มต้นต้องไม่อยู่หลังวันสิ้นสุด');
     if (to > today) to = today;
-    if (from > to) return preset(DEFAULT_RANGE, 'วันเริ่มต้นอยู่หลังวันนี้ — ยังไม่มีข้อมูล');
+    if (from > to) return preset(fallback, 'วันเริ่มต้นอยู่หลังวันนี้ — ยังไม่มีข้อมูล');
     if (daySpan(from, to) > MAX_RANGE_DAYS) {
       const capped = addDays(to, -(MAX_RANGE_DAYS - 1));
       return {
@@ -107,7 +113,7 @@ export function parseDateRange(sp, today) {
   }
 
   const n = Number(first(sp?.range));
-  return preset(RANGE_PRESETS.includes(n) ? n : DEFAULT_RANGE);
+  return preset(RANGE_PRESETS.includes(n) ? n : fallback);
 }
 
 /** The subtitle's range label: "30 วันล่าสุด" or "ช่วงที่กำหนดเอง (N วัน)". */

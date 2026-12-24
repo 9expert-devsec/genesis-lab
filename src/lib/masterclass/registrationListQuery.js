@@ -17,7 +17,7 @@ export { withListQuery };
 
 /** Everything the list page reads out of its searchParams, in URL order. */
 export const MASTERCLASS_REGISTRATION_LIST_PARAMS = [
-  'status', 'q', 'range', 'courseId', 'batchId', 'licenseScope', 'page', 'ppp',
+  'status', 'q', 'range', 'courseId', 'batchId', 'licenseScope', 'page', 'ppp', 'channel',
 ];
 
 /** The list's URL state as read off a set of search params, or '' when bare. */

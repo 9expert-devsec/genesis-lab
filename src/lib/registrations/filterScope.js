@@ -102,7 +102,7 @@ export const SOURCE_VALUES = Object.freeze(['public', 'inhouse']);
  * link cannot express its own condition is the thing that file refuses to ship.
  */
 export const PER_SOURCE_PARAMS = Object.freeze([
-  'status', 'q', 'range', 'from', 'to', 'course', 'page', 'legacy',
+  'status', 'q', 'range', 'from', 'to', 'course', 'page', 'legacy', 'channel',
 ]);
 
 /**
@@ -114,7 +114,7 @@ export const PER_SOURCE_PARAMS = Object.freeze([
  */
 const DEFAULTS = Object.freeze({
   status: 'all', q: '', range: 'all', from: '', to: '', course: '', page: '1',
-  legacy: '',
+  legacy: '', channel: '',
 });
 
 /**

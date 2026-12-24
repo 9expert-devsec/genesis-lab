@@ -103,6 +103,14 @@ export default async function Page({ searchParams }) {
   const legacy = active.legacy;
 
   /**
+   * ช่องทางที่รู้จัก — read raw like `legacy`, degraded by its clause
+   * (lib/registrations/referralChannelFilter): an unknown value filters
+   * nothing. It arrives from the marketing report's links and shows as a
+   * removable chip above the table.
+   */
+  const channel = active.channel;
+
+  /**
    * THE SAME TREATMENT `source` AND `range` ALREADY GET, and it was the one
    * param not getting it.
    *
@@ -142,7 +150,7 @@ export default async function Page({ searchParams }) {
     // date chips filtered the summary cards and left the table below them
     // showing everything — see buildRegistrationFilter in
     // src/lib/registrations/listFilter.js.
-    listRegistrations({ page, status, q, source, range, from, to, course, legacy }),
+    listRegistrations({ page, status, q, source, range, from, to, course, legacy, channel }),
     /**
      * ── `q` REACHES THESE TWO NOW, AND IT NEVER DID BEFORE ──────────────────
      *
@@ -162,7 +170,7 @@ export default async function Page({ searchParams }) {
      * The two sources search DIFFERENT fields — `buildRegistrationScope` picks
      * them from `source`, so each badge counts what its own table would show.
      */
-    getRegistrationStatusCounts({ q, range, source, from, to, course, legacy }),
+    getRegistrationStatusCounts({ q, range, source, from, to, course, legacy, channel }),
     /**
      * ══ THE OTHER SIDE'S BADGE NOW COUNTS UNDER THE OTHER SIDE'S FILTERS ══════
      *
@@ -197,6 +205,7 @@ export default async function Page({ searchParams }) {
       to:     other.to,
       course: other.course,
       legacy: other.legacy,
+      channel: other.channel,
     }),
     source === 'inhouse' ? buildCourseNameMap() : Promise.resolve(null),
     /**
@@ -409,6 +418,7 @@ export default async function Page({ searchParams }) {
         from={from}
         to={to}
         course={course}
+        channel={channel}
         dateWindow={resolveDateWindow({ range, from, to })}
         courseOptions={labelledCourseOptions}
         listQuery={listQuery}

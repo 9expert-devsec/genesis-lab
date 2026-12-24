@@ -26,6 +26,7 @@ import { siteTodayKey } from '@/lib/articlePublishTime';
 import { isTransfer, resolveSubmittedPicks } from '@/lib/career-paths/prerequisiteOrder';
 import { careerPathCreatePayload } from '@/lib/registration/careerPathPayload';
 import { checkSubmittedReferralSource } from '@/lib/registration/referralSource';
+import { referralChannelClause } from '@/lib/registrations/referralChannelFilter';
 import { headers } from 'next/headers';
 import { requestMetaFor } from '@/lib/registration/requestMeta';
 import { registrationLimits } from '@/lib/security/rateLimitStore';
@@ -158,6 +159,8 @@ export async function getCareerPathRegistrations({
   search = '',
   careerSlug = '',
   status = '',
+  // ช่องทางที่รู้จัก — a channel key or 'any'; anything else filters nothing.
+  channel = '',
 } = {}) {
   // FIRST statement: every export of a 'use server' module is a public POST
   // endpoint, and this one returns applicant PII. Same key as the writes below.
@@ -177,6 +180,7 @@ export async function getCareerPathRegistrations({
   }
   if (careerSlug) filter.careerSlug = String(careerSlug);
   if (status)     filter.status     = String(status);
+  Object.assign(filter, referralChannelClause(channel));
 
   const skip  = (Math.max(1, page) - 1) * limit;
   const [total, items] = await Promise.all([

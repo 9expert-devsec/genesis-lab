@@ -7,6 +7,8 @@ import { Search, Loader2, Download, Trash2, MoreVertical, Eye } from 'lucide-rea
 import { cn } from '@/lib/utils';
 import { refNo } from '@/lib/refNo';
 import { withListQuery } from '@/lib/masterclass/registrationListQuery';
+import { ReferralChannelChip } from '@/components/admin/ReferralChannelChip';
+import { withoutParams } from '@/lib/registrations/referralChannelFilter';
 import {
   getMasterclassBatchOptions,
   updateMasterclassRegistrationStatus,
@@ -131,6 +133,8 @@ export function MasterclassRegistrationsClient({
   courseId = '',
   batchId  = '',
   licenseScope = '',
+  // ช่องทางที่รู้จัก, read from the URL by page.jsx — a chip, never state.
+  channel = '',
   counts,
   courseOptions = [],
   // The list's own URL state, serialised by page.jsx from the same searchParams
@@ -424,6 +428,8 @@ export function MasterclassRegistrationsClient({
           Export CSV
         </button>
       </div>
+
+      <ReferralChannelChip channel={channel} removeHref={withoutParams(pathname, searchParams, ['channel', 'page'])} />
 
       {/* ── [C] Table ── */}
       <div ref={tableWrapRef} className="overflow-hidden rounded-9e-lg border border-[var(--surface-border)] bg-[var(--surface)]">

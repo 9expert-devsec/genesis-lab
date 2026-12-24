@@ -45,6 +45,7 @@ import {
   Cookie,
   Eye,
   PenLine,
+  Megaphone,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { logoutAction } from '@/lib/actions/auth';
@@ -232,6 +233,8 @@ const ICONS = {
   Cookie,
   Eye,
   MessagesSquare,
+  // Marketing — the referral-source report (รู้จัก 9Expert จากช่องทางใด).
+  Megaphone,
 };
 
 // Nav config. Each item declares the `pageKey` it maps to (matching
@@ -283,6 +286,15 @@ const NAV_GROUPS = [
       { label: 'การลงทะเบียน',              href: '/admin/registrations',             icon: 'ClipboardList', pageKey: 'registrations' },
       { label: 'MC — ผู้ลงทะเบียน',         href: '/admin/masterclass/registrations', icon: 'ClipboardList', pageKey: 'mc_registrations' },
       { label: 'Career Path Registrations', href: '/admin/career-path-registrations', icon: 'ClipboardList', pageKey: 'career_path_registrations' },
+    ],
+  },
+  {
+    // Mirrors the 'Marketing' group in src/lib/rbac/pages.js — directly after
+    // การลงทะเบียน in both. Read-only report; granted to no role by default.
+    id: 'marketing',
+    label: 'Marketing',
+    items: [
+      { label: 'ช่องทางที่รู้จัก 9Expert', href: '/admin/marketing/referral-sources', icon: 'Megaphone', pageKey: 'referral_sources' },
     ],
   },
   {

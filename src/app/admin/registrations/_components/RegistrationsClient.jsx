@@ -16,6 +16,8 @@ import { ListPanel } from './ListPanel';
 import { FilterPanel } from './FilterPanel';
 import { PublicTable } from './PublicTable';
 import { InhouseTable } from './InhouseTable';
+import { ReferralChannelChip } from '@/components/admin/ReferralChannelChip';
+import { withoutParams } from '@/lib/registrations/referralChannelFilter';
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -188,6 +190,9 @@ export function RegistrationsClient({
   from = '',
   to = '',
   course = '',
+  // ช่องทางที่รู้จัก, from the URL via page.jsx like every other filter. Shown
+  // as a removable chip; `navigate` keeps it because it starts from the URL.
+  channel = '',
   dateWindow = { custom: false, preset: 'all', from: null, to: null, swapped: false },
   courseOptions = [],
   // The list's own URL state, serialised by page.jsx from the same searchParams
@@ -508,6 +513,8 @@ export function RegistrationsClient({
           Both bodies now sit inside ONE ListPanel: the count, the search box and
           the pager are the same frame for either table, and neither table can
           reach them. */}
+      <ReferralChannelChip channel={channel} removeHref={withoutParams(pathname, searchParams, [filterParamKey('channel', source), filterParamKey('page', source)])} />
+
       <ListPanel
         total={total ?? 0}
         subLine={panelSubLine}

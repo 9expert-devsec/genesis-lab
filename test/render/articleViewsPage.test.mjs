@@ -60,7 +60,8 @@ test('sidebar: สถิติยอดวิวบทความ sits directly
 test('migrate-rbac seeds article_views to nobody, exactly like consent_stats', () => {
   const { code } = readSource('src/scripts/migrate-rbac.mjs');
   assert.match(code, /article_views: 'SUPER',/);
-  assert.match(code, /'consent_stats', 'article_views'\]\);/, 'and excluded from the widened admin role');
+  // 'referral_sources' (the marketing report) joined the same set after it.
+  assert.match(code, /'consent_stats', 'article_views'(, 'referral_sources')?\]\);/, 'and excluded from the widened admin role');
 });
 
 test('all filter state is read from searchParams; nothing copies it into client state', () => {
