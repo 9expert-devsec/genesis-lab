@@ -4,6 +4,11 @@ import { z } from 'zod';
 import { HONEYPOT_FIELD } from '@/lib/security/honeypot';
 import { containsThai, ENGLISH_ONLY_MESSAGE } from '@/lib/registration/englishOnly';
 import { thaiPhone, THAI_PHONE_ERROR_MESSAGE } from '@/lib/registration/thaiPhone';
+// ADDED beside the statements above — the standing rule in this repo.
+// "รู้จัก 9Expert จากช่องทางใด": optional HERE (the server accepts a missing
+// answer), required by the form. See lib/schemas/referralSource.js.
+import { referralSourceSchema } from '@/lib/schemas/referralSource';
+import { emptyReferralSource } from '@/lib/registration/referralSource';
 
 // ── Address schemas ────────────────────────────────────────────────
 //
@@ -139,6 +144,8 @@ export const inhouseRegistrationSchema = z
 
     // Notes
     message: z.string().trim().max(2000).optional().or(z.literal('')),
+    // Reaches the create through the route's `...data` spread.
+    referralSource: referralSourceSchema,
   })
   .superRefine((data, ctx) => {
     // ── Onsite: the venue is the quotation address shape, required in full ──
@@ -225,6 +232,7 @@ export const inhouseRegistrationDefaults = {
   thaiAddress:          { addressLine: '', subDistrict: '', district: '', province: '', postalCode: '' },
   internationalAddress: null,
   message:              '',
+  referralSource:       emptyReferralSource(),
 };
 
 // ── Legacy exports (backward compat for API route) ─────────────────

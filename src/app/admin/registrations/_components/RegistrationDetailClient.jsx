@@ -54,6 +54,8 @@ import {
   LegacyInvoiceAddressRow,
   DETAIL_FIELD_VALUE,
 } from './detailShell';
+// รู้จัก 9Expert จากช่องทางใด — read-only, beside the customer's note.
+import { ReferralSourceCard } from './ReferralSourceCard';
 import { readNotes } from '@/lib/registrations/internalNotes';
 import { attributionSummary, ATTRIBUTION_EMPTY_LABEL } from '@/lib/attribution/attribution';
 import {
@@ -1661,6 +1663,10 @@ export function RegistrationDetailClient({ doc, rounds = [], bundleLegs = [], hi
               <p className="text-[13px] italic leading-[22px] text-[var(--text-muted)]">ไม่มีหมายเหตุ</p>
             )}
           </SectionCard>
+
+          {/* What the CUSTOMER said — not the automatic "ที่มา" card further down.
+              A bundle request reads it from `doc`; every leg carries the same answer. */}
+          <ReferralSourceCard referralSource={doc.referralSource} />
 
           {/*
             ── INTERNAL NOTES — APPEND-ONLY, AND NOT THE CARD ABOVE ──────────

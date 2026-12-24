@@ -41,6 +41,17 @@ import { TermsModal } from "@/components/payment/TermsModal";
 import { trackPurchase, trackFormSubmitLead } from "@/lib/analytics/conversions";
 import { withAttribution } from "@/lib/attribution/attributionStore";
 import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
+// รู้จัก 9Expert จากช่องทางใด: the shared control, driven by this form's own
+// state (no react-hook-form here); the rule and the text are the shared module's.
+import { ReferralSourceField } from '@/components/registration/ReferralSourceField';
+import {
+  REFERRAL_MESSAGES,
+  REFERRAL_SOURCE_QUESTION,
+  emptyReferralSource,
+  formatReferralSource,
+  isReferralSourceComplete,
+  referralSourceErrors,
+} from '@/lib/registration/referralSource';
 
 const STORAGE_KEY = "masterclass-register-v1";
 // Each step is its own route, so the success result has to survive the
@@ -95,6 +106,7 @@ const EMPTY_FORM = {
   license_scope: "all", // 'all' | 'per_attendee'
   license_per_attendee: [], // Array<{ choice, level, detail }> indexed by attendee slot
   request_invoice: false,
+  referralSource: emptyReferralSource(),
   notes: "",
 };
 
@@ -544,6 +556,14 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
   );
   // Anchor for scrolling to the deferred-invoice zone in the left column.
   const invoiceZoneRef = useRef(null);
+  // The referral question: its anchor, and whether its errors are showing yet —
+  // only once ถัดไป has been pressed (or an old draft was sent back here).
+  const referralRef = useRef(null);
+  const [referralTried, setReferralTried] = useState(false);
+  const [askReferral, setAskReferral] = useState(false);
+  const referralErrors = referralTried
+    ? referralSourceErrors(formState.referralSource, { required: true })
+    : {};
 
   // Invoice subtree lives in react-hook-form so InvoiceFields keeps its
   // native register/watch/setValue/errors contract.
@@ -600,6 +620,19 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
       router.replace(stepHref(1));
       return;
     }
+    // A draft that passed step 1 BEFORE the referral question existed has no
+    // answer: back to step 1, where the same draft restores every other field
+    // and the question is flagged. Never left to fail at payment.
+    const oldDraft = Boolean(saved?.formState) && !isReferralSourceComplete(saved.formState.referralSource);
+    if (step === 2 && oldDraft) {
+      router.replace(stepHref(1));
+      return;
+    }
+    if (step === 1 && oldDraft) {
+      setReferralTried(true);
+      setAskReferral(true);
+      setSubmitError(REFERRAL_MESSAGES.channelRequired);
+    }
     if (step === 1) {
       // A fresh start — the previous registration's receipt is done with.
       try {
@@ -612,6 +645,15 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
     setHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // An old draft sent back from step 2: bring the question into view once.
+  useEffect(() => {
+    if (!hydrated || !askReferral) return;
+    const timer = setTimeout(() => {
+      referralRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [hydrated, askReferral]);
 
   // ── Omise.js script — loaded lazily when the card channel is selected ────────
   useEffect(() => {
@@ -984,6 +1026,19 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
       return;
     }
 
+    // รู้จัก 9Expert จากช่องทางใด — both ถัดไป buttons (desktop and the mobile
+    // bar) land here. The message shows AT the question and in the box below
+    // it, and the question is scrolled into view: on a phone the bar's button
+    // is far from both.
+    if (!isReferralSourceComplete(formState.referralSource)) {
+      setReferralTried(true);
+      setSubmitError(
+        Object.values(referralSourceErrors(formState.referralSource, { required: true }))[0],
+      );
+      referralRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     persist();
     router.push(stepHref(2));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1099,6 +1154,7 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
       request_invoice: wantsInvoice,
       invoice: wantsInvoice ? invoice : null,
       notes: formState.notes?.trim() || null,
+      referralSource: formState.referralSource,
       method: method ?? null,
       consent: {
         accepted: allConsented,
@@ -1871,6 +1927,24 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
                 )}
               </div>
 
+              {/* รู้จัก 9Expert จากช่องทางใด — directly before the note */}
+              <div ref={referralRef} className="mt-6">
+                <ReferralSourceField
+                  value={formState.referralSource}
+                  onChange={(next) => {
+                    setField("referralSource", next);
+                    if (referralTried && isReferralSourceComplete(next)) setSubmitError(null);
+                  }}
+                  errors={referralErrors}
+                  legendClassName="text-lg font-bold text-9e-navy dark:text-white"
+                  hintClassName="mt-1 mb-3 text-xs text-gray-500 dark:text-gray-400"
+                  optionClassName="text-sm text-9e-navy dark:text-white"
+                  detailLabelClassName="mb-1 block text-xs font-medium text-9e-navy dark:text-white"
+                  inputClassName={inputCls}
+                  errorClassName="mt-1 text-xs text-red-600"
+                />
+              </div>
+
               {/* Notes */}
               <div className="mt-6">
                 <label className="mb-1 block text-sm font-semibold text-9e-navy dark:text-white">
@@ -2179,6 +2253,12 @@ export function MasterclassRegisterClient({ course, batch, step = 1 }) {
                         </div>
                       );
                     })()}
+              </Section>
+
+              <Section title={REFERRAL_SOURCE_QUESTION}>
+                <p className="text-sm text-9e-navy dark:text-white">
+                  {formatReferralSource(formState.referralSource)}
+                </p>
               </Section>
 
               {formState.notes && (

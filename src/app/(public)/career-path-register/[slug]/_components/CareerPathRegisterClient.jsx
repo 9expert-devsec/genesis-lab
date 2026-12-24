@@ -91,6 +91,16 @@ import {
   PREREQUISITE_LOCK_TEXT,
 } from '@/lib/career-paths/prerequisiteOrder';
 import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
+// รู้จัก 9Expert จากช่องทางใด: one control, one rule, one display text.
+import { ReferralSourceFormField, withReferralSourceRequired } from '@/components/registration/ReferralSourceField';
+import { referralSourceSchema } from '@/lib/schemas/referralSource';
+import {
+  REFERRAL_MESSAGES,
+  REFERRAL_SOURCE_QUESTION,
+  emptyReferralSource,
+  formatReferralSource,
+  isReferralSourceComplete,
+} from '@/lib/registration/referralSource';
 
 // ── Constants ───────────────────────────────────────────────────
 
@@ -271,6 +281,10 @@ const baseSchema = z.object({
   invoice: invoiceShape,
 
   note: z.string().default(''),
+
+  // On the schema so zod's strip mode keeps it; the resolver below adds the
+  // form's "required" half (the server action accepts a missing answer).
+  referralSource: referralSourceSchema,
 }).superRefine((val, ctx) => {
   const inv = val.invoice ?? {};
   if (inv.type === 'individual') {
@@ -311,6 +325,8 @@ const baseSchema = z.object({
     }
   }
 });
+
+const step2Resolver = withReferralSourceRequired(zodResolver(baseSchema));
 
 const EMPTY_THAI_ADDRESS = {
   addressLine: '', subDistrict: '', district: '', province: '', postalCode: '',
@@ -565,7 +581,10 @@ export function CareerPathRegisterClient({
       router.replace(stepHref(1));
       return;
     }
-    if (urlStep === 3 && !restoredForm) {
+    // …and a step-2 form confirmed BEFORE the referral question existed has
+    // no answer: back to step 2 (every other field restores from this draft),
+    // where the question is flagged. Never left to fail at submit.
+    if (urlStep === 3 && (!restoredForm || !isReferralSourceComplete(restoredForm.referralSource))) {
       router.replace(stepHref(2));
       return;
     }
@@ -961,6 +980,7 @@ export function CareerPathRegisterClient({
         attendees:        formData.skipAttendee ? [] : formData.attendees ?? [],
         ...taxPayload,
         note: formData.note,
+        referralSource: formData.referralSource,
       };
 
       const res = await createCareerPathRegistration(withAttribution({ ...payload, ...readHoneypot() }));
@@ -1069,6 +1089,7 @@ export function CareerPathRegisterClient({
           {step === 1 && (
             <Step2Form
               defaultValues={formData}
+              askReferral={Boolean(formData) && !isReferralSourceComplete(formData.referralSource)}
               selected={selected}
               curriculum={curriculum}
               onBack={() => router.push(stepHref(1))}
@@ -1861,17 +1882,20 @@ function Step1Courses({
  *
  * It is not rendered from anywhere but this file.
  */
-export function Step2Form({ defaultValues, selected, curriculum, onBack, onSubmit }) {
+export function Step2Form({ defaultValues, selected, curriculum, onBack, onSubmit, askReferral = false }) {
   const {
     register,
     handleSubmit,
     watch,
     setValue,
+    control,
+    setError,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm({
-    resolver: zodResolver(baseSchema),
+    resolver: step2Resolver,
     mode: 'onChange',
-    defaultValues: defaultValues ?? {
+    // A draft saved before the referral question has no answer: start it empty.
+    defaultValues: defaultValues ? { referralSource: emptyReferralSource(), ...defaultValues } : {
       contactFirstName: '',
       contactLastName:  '',
       contactEmail:     '',
@@ -1882,8 +1906,21 @@ export function Step2Form({ defaultValues, selected, curriculum, onBack, onSubmi
       attendees:        [],
       invoice:          EMPTY_INVOICE,
       note:             '',
+      referralSource:   emptyReferralSource(),
     },
   });
+
+  // Sent back from step 3 by a draft that predates the question: flag it AT the
+  // question and bring it into view, once.
+  useEffect(() => {
+    if (!askReferral) return;
+    setError('referralSource.channel', { type: 'referralSource', message: REFERRAL_MESSAGES.channelRequired });
+    const timer = setTimeout(() => {
+      document.querySelector('[data-section="referral-source"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const contactPhoneProps = register('contactPhone');
   const contactPhoneReveal = useRevealFieldError(isSubmitted);
@@ -2004,6 +2041,19 @@ export function Step2Form({ defaultValues, selected, curriculum, onBack, onSubmi
         setValue={setValue}
         errors={errors}
       />
+
+      <section className="rounded-2xl border border-[var(--surface-border)] bg-white p-5 shadow-sm dark:bg-[#111d2c]">
+        <ReferralSourceFormField
+          control={control}
+          setValue={setValue}
+          legendClassName="text-base font-bold text-9e-navy dark:text-white"
+          hintClassName="mt-1 mb-3 text-[11px] text-9e-slate-dp-50 dark:text-[#94a3b8]"
+          optionClassName="text-sm text-9e-navy dark:text-white"
+          detailLabelClassName="mb-1 block text-xs font-bold text-9e-navy dark:text-white"
+          inputClassName={inputClass}
+          errorClassName="mt-1 block text-[11px] text-red-600"
+        />
+      </section>
 
       <Section title="หมายเหตุเพิ่มเติม">
         <textarea
@@ -2167,6 +2217,10 @@ export function Step3Preview({
       </Section>
 
       <InvoicePreview invoice={data.invoice ?? {}} />
+
+      <Section title={REFERRAL_SOURCE_QUESTION}>
+        <p className="text-sm text-9e-navy dark:text-white">{formatReferralSource(data.referralSource)}</p>
+      </Section>
 
       {data.note && (
         <Section title="หมายเหตุ">

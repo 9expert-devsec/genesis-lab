@@ -27,6 +27,7 @@ import { withAttribution } from "@/lib/attribution/attributionStore";
 import { readHoneypot } from "@/components/forms/HoneypotField";
 import { trackRegisterPublic } from "@/lib/analytics/conversions";
 import { AttendeeListView, InvoiceView, ReadOnlyRow } from "./PreviewRows";
+import { REFERRAL_SOURCE_QUESTION, formatReferralSource } from "@/lib/registration/referralSource";
 
 const CHARGE_URL = "/api/registration/public/charge";
 const STATUS_URL = "/api/registration/public/status";
@@ -80,6 +81,7 @@ export function ReviewAndPayStep({
     coordinator: false,
     attendees: false,
     invoice: false,
+    referral: false,
     notes: false,
   });
   const toggleSection = useCallback((key) => {
@@ -440,6 +442,17 @@ export function ReviewAndPayStep({
               </div>
             </Section>
           )}
+
+          <Section
+            title={REFERRAL_SOURCE_QUESTION}
+            collapsible
+            open={openSections.referral}
+            onToggle={() => toggleSection("referral")}
+          >
+            <p className="text-sm text-[var(--text-primary)]">
+              {formatReferralSource(data.referralSource)}
+            </p>
+          </Section>
 
           {data.notes && (
             <Section

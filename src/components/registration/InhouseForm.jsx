@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   FileText, Calendar, Phone, Building2, StickyNote,
   CheckCircle2, ArrowRight, Loader2, Monitor,
-  Plus, Minus,
+  Plus, Minus, Megaphone,
 } from 'lucide-react';
 import { SuccessPulseIcon } from "@/components/ui/SuccessPulseIcon";
 import { inhouseRegistrationSchema, inhouseRegistrationDefaults } from '@/lib/schemas/register-inhouse';
@@ -30,6 +30,14 @@ import { withAttribution } from '@/lib/attribution/attributionStore';
 import { trackRegisterInhouse } from '@/lib/analytics/conversions';
 import { useRevealFieldError } from '@/lib/registration/useRevealFieldError';
 import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
+// รู้จัก 9Expert จากช่องทางใด: one control, one rule, one display text.
+import { ReferralSourceFormField, withReferralSourceRequired } from '@/components/registration/ReferralSourceField';
+import {
+  REFERRAL_MESSAGES,
+  REFERRAL_SOURCE_QUESTION,
+  formatReferralSource,
+  isReferralSourceComplete,
+} from '@/lib/registration/referralSource';
 
 // ── Storage keys (mirror the Public wizard pattern) ────────────────
 const STORAGE_KEY  = 'registration-inhouse-v1';
@@ -38,6 +46,10 @@ const RESULT_KEY   = 'registration-inhouse-result-v1';
 // The resolved course id the current draft was started from — lets a fresh
 // ?course= override a stale draft without clobbering an in-session change.
 const SOURCE_COURSE_KEY = 'registration-inhouse-source-course-v1';
+
+// The server schema accepts a missing referral answer (old tabs); the form
+// does not. Built once — see withReferralSourceRequired.
+const inhouseFormResolver = withReferralSourceRequired(zodResolver(inhouseRegistrationSchema));
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -177,17 +189,22 @@ export function InhouseWizard({
     setHydrated(true);
   }, [step]);
 
+  // A confirmed draft saved BEFORE the referral question existed has no answer:
+  // step 2 sends it back to step 1, where every other field restores from the
+  // same draft and the question is flagged (`askReferral`).
+  const formDataReady = Boolean(formData) && isReferralSourceComplete(formData.referralSource);
+
   // If the user refreshes or deep-links a later step without the data that
   // step needs, silently send them back to step 1 — keeping query params.
   useEffect(() => {
     if (!hydrated) return;
-    if (currentStep === 2 && !formData) {
+    if (currentStep === 2 && !formDataReady) {
       router.replace(stepHref(1));
     } else if (currentStep === 3 && !result) {
       router.replace(stepHref(1));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, currentStep, formData, result]);
+  }, [hydrated, currentStep, formDataReady, result]);
 
   const handleFormSubmit = (data) => {
     // Tag the payload so storage restores only apply to the In-house flow.
@@ -258,11 +275,12 @@ export function InhouseWizard({
           courses={courses}
           preselectedCourse={preselectedCourse}
           initialValues={formData ?? restoredFromStorage}
+          askReferral={Boolean(formData) && !formDataReady}
           onSubmit={handleFormSubmit}
         />
       )}
 
-      {currentStep === 2 && formData && (
+      {currentStep === 2 && formDataReady && (
         <InhouseStepPreview
           data={formData}
           courses={courses}
@@ -338,7 +356,7 @@ function InhouseStepper({ currentStep }) {
 // `hydrated` flag set in an effect, and renderToStaticMarkup never runs
 // effects, so the wizard renders nothing at all. Same reason RegisterWizard
 // exports StepForm.
-export function InhouseStepForm({ courses = [], preselectedCourse = null, initialValues, onSubmit }) {
+export function InhouseStepForm({ courses = [], preselectedCourse = null, initialValues, onSubmit, askReferral = false }) {
   // Group courses by program for optgroup
   const coursesByProgram = courses.reduce((acc, c) => {
     const prog = c.program || 'อื่นๆ';
@@ -377,10 +395,10 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
   }, [preselectedId]);
 
   const {
-    register, handleSubmit, watch, setValue,
+    register, handleSubmit, watch, setValue, control, setError,
     formState: { errors, isSubmitted },
   } = useForm({
-    resolver: zodResolver(inhouseRegistrationSchema),
+    resolver: inhouseFormResolver,
     mode: 'onChange',
     reValidateMode: 'onChange',
     defaultValues: buildInhouseInitialValues({
@@ -426,6 +444,18 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
   const isTH               = quotationCountry === 'TH';
   const isOnsite           = trainingFormat === 'onsite';
   const isOnline           = trainingFormat === 'online';
+
+  // Sent back from step 2 by a draft that predates the question: flag it AT
+  // the question and bring it into view, once.
+  useEffect(() => {
+    if (!askReferral) return;
+    setError('referralSource.channel', { type: 'referralSource', message: REFERRAL_MESSAGES.channelRequired });
+    const timer = setTimeout(() => {
+      document.querySelector('[data-section="referral-source"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCountryChange = (val) => {
     setValue('quotationCountry', val);
@@ -737,6 +767,21 @@ export function InhouseStepForm({ courses = [], preselectedCourse = null, initia
         )}
       </FormSection>
 
+      {/* ── Referral source — the FormSection card, with the question as its legend ── */}
+      <section className="rounded-9e-lg border border-[var(--surface-border)] bg-[var(--surface)] p-6">
+        <ReferralSourceFormField
+          control={control}
+          setValue={setValue}
+          legendClassName="border-b border-[var(--surface-border)] pb-4 text-base font-bold text-[var(--text-primary)]"
+          legendPrefix={(
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-9e-md bg-9e-brand/10 text-9e-action">
+              <Megaphone className="h-5 w-5" />
+            </span>
+          )}
+          hintClassName="mt-5 mb-3 text-xs text-[var(--text-secondary)]"
+        />
+      </section>
+
       {/* ── Section 5: Notes ── */}
       <FormSection icon={<StickyNote className="h-5 w-5" />} title="หมายเหตุเพิ่มเติม">
         <Textarea
@@ -869,6 +914,10 @@ function InhouseStepPreview({
             <ReadOnlyRow label="สาขา" value={branchLabel} />
           )}
           <ReadOnlyRow label="ที่อยู่" value={quotationAddr} />
+        </Section>
+
+        <Section title={REFERRAL_SOURCE_QUESTION}>
+          <p className="text-sm text-[var(--text-primary)]">{formatReferralSource(data.referralSource)}</p>
         </Section>
 
         {data.message && (

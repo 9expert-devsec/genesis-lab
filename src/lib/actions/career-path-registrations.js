@@ -25,6 +25,7 @@ import { formatRoundDays } from '@/lib/schedule/roundDateLabel';
 import { siteTodayKey } from '@/lib/articlePublishTime';
 import { isTransfer, resolveSubmittedPicks } from '@/lib/career-paths/prerequisiteOrder';
 import { careerPathCreatePayload } from '@/lib/registration/careerPathPayload';
+import { checkSubmittedReferralSource } from '@/lib/registration/referralSource';
 import { headers } from 'next/headers';
 import { requestMetaFor } from '@/lib/registration/requestMeta';
 import { registrationLimits } from '@/lib/security/rateLimitStore';
@@ -96,6 +97,10 @@ export async function createCareerPathRegistration(data) {
   // its own existing generic 'ส่งข้อมูลไม่สำเร็จ' — a customer sees nothing new.
   const limit = await registrationLimits({ route: 'career_path', headers: await headers(), email: data?.contactEmail });
   if (!limit.allowed) return { ok: false };
+  // รู้จัก 9Expert จากช่องทางใด: present-but-invalid is refused; MISSING is
+  // accepted (a tab opened before the question existed) and stored as absent.
+  const referral = checkSubmittedReferralSource(data?.referralSource);
+  if (!referral.ok) return { ok: false, error: Object.values(referral.errors)[0] };
   await dbConnect();
   const resolved = await refusePicks(data);
   if (resolved.error) return { ok: false, error: resolved.error };

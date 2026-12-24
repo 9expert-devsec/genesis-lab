@@ -49,10 +49,26 @@ import { trackPublicPurchase, trackRegisterPublic } from "@/lib/analytics/conver
 // standing rule in this repo. One cap and one placeholder for every flow's note.
 import { CUSTOMER_NOTE_MAX_LENGTH, CUSTOMER_NOTE_PLACEHOLDER, customerNoteCounterLabel } from "@/lib/registration/noteField";
 import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
+// ADDED beside the statements above — the standing rule in this repo.
+// รู้จัก 9Expert จากช่องทางใด: one control, one rule, one display text.
+import {
+  ReferralSourceFormField,
+  withReferralSourceRequired,
+} from "@/components/registration/ReferralSourceField";
+import {
+  REFERRAL_MESSAGES,
+  REFERRAL_SOURCE_QUESTION,
+  formatReferralSource,
+  isReferralSourceComplete,
+} from "@/lib/registration/referralSource";
 
 const STORAGE_KEY = "registration-public-v3";
 const RESULT_KEY = "registration-public-result-v3";
 const FORMDATA_KEY = "registration-public-formdata-v1";
+
+// The server schema accepts a missing referral answer (old tabs); the form
+// does not. Built once — see withReferralSourceRequired.
+const publicFormResolver = withReferralSourceRequired(zodResolver(publicRegistrationSchema));
 
 /*
  * `THAI_MONTHS` and `formatClassDates` MOVED to
@@ -220,14 +236,20 @@ export function RegisterWizard({
   // If the user refreshes or deep-links a later step without the data that
   // step needs (formData lost on remount, no draft in storage), silently
   // send them back to step 1 — keeping the query params.
+  // A confirmed draft saved BEFORE the referral question existed has no
+  // answer. Step 2 would then post one the form never collected, so it goes
+  // back to step 1 — every other field restores from the same draft — and is
+  // asked there (`askReferral` below). Never left to fail at submit.
+  const formDataReady = Boolean(formData) && isReferralSourceComplete(formData.referralSource);
+
   useEffect(() => {
     if (!hydrated) return;
-    if (currentStep === 2 && !formData) {
+    if (currentStep === 2 && !formDataReady) {
       router.replace(stepHref(1));
     } else if (currentStep === 3 && !result) {
       router.replace(stepHref(1));
     }
-  }, [hydrated, currentStep, formData, result, router, stepHref]);
+  }, [hydrated, currentStep, formDataReady, result, router, stepHref]);
 
   const handleFormSubmit = (data) => {
     setFormData(data);
@@ -377,6 +399,7 @@ export function RegisterWizard({
           startedScheduleIds={startedScheduleIds}
           initialClassId={initialClassId}
           initialValues={formData ?? restoredFromStorage}
+          askReferral={Boolean(formData) && !formDataReady}
           onSubmit={handleFormSubmit}
           earlyBirdScheduleId={earlyBirdScheduleId}
           earlyBirdDeadline={earlyBirdDeadline}
@@ -386,7 +409,7 @@ export function RegisterWizard({
       )}
 
       {/* Toggle OFF — unchanged quote preview. */}
-      {currentStep === 2 && formData && !omisePaymentEnabled && (
+      {currentStep === 2 && formDataReady && !omisePaymentEnabled && (
         <StepPreview
           data={formData}
           onBack={handleBack}
@@ -397,7 +420,7 @@ export function RegisterWizard({
       )}
 
       {/* Toggle ON — single review + payment page. */}
-      {currentStep === 2 && formData && omisePaymentEnabled && (
+      {currentStep === 2 && formDataReady && omisePaymentEnabled && (
         <ReviewAndPayStep
           data={formData}
           pricing={pricing}
@@ -449,6 +472,9 @@ export function StepForm({
   courseDetailHref = "/training-course",
   // The Bangkok year for the round cards. NO DEFAULT — see RegisterWizard.
   currentYear,
+  // True when this mount came back from step 2 because the confirmed draft
+  // predates the referral question: the question is flagged and shown.
+  askReferral = false,
 }) {
   const restoredClassId = initialValues?.classId;
   const router = useRouter();
@@ -725,9 +751,10 @@ export function StepForm({
     // row array without losing what is already typed in it.
     getValues,
     control,
+    setError,
     formState: { errors, isSubmitted },
   } = useForm({
-    resolver: zodResolver(publicRegistrationSchema),
+    resolver: publicFormResolver,
     mode: "onChange",
     reValidateMode: "onChange",
     defaultValues: {
@@ -833,6 +860,20 @@ export function StepForm({
       // storage full / disabled — ignore
     }
   }, [watched]);
+
+  // Sent back from step 2 by an old draft: say so AT the question and bring
+  // it into view, once — the same scroll the submit's error path uses.
+  useEffect(() => {
+    if (!askReferral || !formRevealed) return;
+    setError("referralSource.channel", { type: "referralSource", message: REFERRAL_MESSAGES.channelRequired });
+    const timer = setTimeout(() => {
+      document
+        .querySelector('[data-section="referral-source"]')
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleReveal = () => {
     if (!selectedScheduleId) return;
@@ -1061,6 +1102,10 @@ export function StepForm({
           />
 
           <section className="rounded-9e-lg border border-[var(--surface-border)] bg-[var(--surface)] p-6">
+            <ReferralSourceFormField control={control} setValue={setValue} />
+          </section>
+
+          <section className="rounded-9e-lg border border-[var(--surface-border)] bg-[var(--surface)] p-6">
             <h2 className="mb-4 text-base font-bold text-[var(--text-primary)]">
               หมายเหตุเพิ่มเติม
             </h2>
@@ -1261,6 +1306,12 @@ export function StepPreview({ data, onBack, onConfirm, submitting, error }) {
             <InvoiceView invoice={data.invoice} />
           </Section>
         )}
+
+        <Section title={REFERRAL_SOURCE_QUESTION}>
+          <p className="text-base text-[var(--text-primary)]">
+            {formatReferralSource(data.referralSource)}
+          </p>
+        </Section>
 
         {data.notes && (
           <Section title="หมายเหตุ">

@@ -51,6 +51,8 @@ import {
   EditField, EditArea, EditSelect, InternalNotesBody, CopyAction,
   LegacyInvoiceAddressRow,
 } from '../../_components/detailShell';
+// รู้จัก 9Expert จากช่องทางใด — read-only, beside the customer's note.
+import { ReferralSourceCard } from '../../_components/ReferralSourceCard';
 import { personCopyText } from '@/lib/registrations/copyText';
 import { attributionSummary, ATTRIBUTION_EMPTY_LABEL } from '@/lib/attribution/attribution';
 import {
@@ -1394,6 +1396,9 @@ export function InhouseDetailClient({ doc, courses = [], history = null, listQue
               <p className="text-[13px] italic leading-[22px] text-[var(--text-muted)]">ไม่มีหมายเหตุจากลูกค้า</p>
             )}
           </SectionCard>
+
+          {/* What the CUSTOMER said — not the automatic "ที่มา" card further down. */}
+          <ReferralSourceCard referralSource={doc.referralSource} />
 
           {/*
             ── INTERNAL NOTES — APPEND-ONLY, AND NOT หมายเหตุจากลูกค้า ────────

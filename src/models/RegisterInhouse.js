@@ -3,6 +3,7 @@ import { InternalNoteSchema } from './internalNoteSchema';
 import { LegacyImportSchema } from './legacyImportSchema';
 import { AttributionSchema } from './attributionSchema';
 import { RequestMetaSchema } from './requestMetaSchema';
+import { ReferralSourceSchema } from './referralSourceSchema';
 
 const ThaiAddressSchema = new mongoose.Schema(
   {
@@ -187,6 +188,10 @@ const RegisterInhouseSchema = new mongoose.Schema(
 
     // ── Notes ──────────────────────────────────────────────────
     message: { type: String, trim: true, maxlength: 2000 },
+    // รู้จัก 9Expert จากช่องทางใด — the customer's answer, keys only. NOT
+    // `attribution` (ที่มา) and NOT `source`. Absent on older registrations.
+    // See referralSourceSchema.js.
+    referralSource: { type: ReferralSourceSchema, default: undefined },
 
     // ── Status & meta ──────────────────────────────────────────
     /**

@@ -15,6 +15,7 @@ import { masterclassRegisterSchema } from '@/lib/schemas/register-masterclass';
 import { GENERIC_REFUSAL, publicRequestRefusal } from '@/lib/security/publicRequestGuard';
 import { registrationLimits } from '@/lib/security/rateLimitStore';
 import { HONEYPOT_FIELD, abuseFlagsField, isHoneypotFilled } from '@/lib/security/honeypot';
+import { checkSubmittedReferralSource, referralSourceField } from '@/lib/registration/referralSource';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,7 @@ export async function POST(req) {
     batchId, attendee, coordinator, attendees, attendeesCount, attendeesListProvided,
     license_choice, license_level, license_detail,
     license_scope, license_per_attendee,
-    request_invoice, invoice, consent, notes,
+    request_invoice, invoice, consent, notes, referralSource,
     method: paymentMethod,
     [HONEYPOT_FIELD]: honeypot,
   } = body;
@@ -51,6 +52,17 @@ export async function POST(req) {
   const primaryEmail = coordinator?.email || attendee?.email;
   if (!batchId || !primaryEmail) {
     return NextResponse.json({ error: 'missing_required_fields' }, { status: 400 });
+  }
+
+  // รู้จัก 9Expert จากช่องทางใด: a MISSING answer is accepted (a tab opened
+  // before the question existed cannot send one, and this flow takes money); a
+  // present but invalid one is refused. See lib/registration/referralSource.js.
+  const referral = checkSubmittedReferralSource(referralSource);
+  if (!referral.ok) {
+    return NextResponse.json(
+      { error: 'validation', message: Object.values(referral.errors)[0] },
+      { status: 400 }
+    );
   }
 
   const limit = await registrationLimits({ route: 'masterclass', headers: req.headers, email: primaryEmail });
@@ -137,6 +149,7 @@ export async function POST(req) {
       payment: { method: 'pending' }, // placeholder; overwritten by /charge
       consent: consent ?? null,
       notes:   notes?.trim() || null,
+      ...referralSourceField(referralSource),
       status:  'pending',
       source:  'web',
       ipAddress,

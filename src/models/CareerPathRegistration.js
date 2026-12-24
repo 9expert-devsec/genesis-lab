@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AttributionSchema } from './attributionSchema';
 import { RequestMetaSchema } from './requestMetaSchema';
+import { ReferralSourceSchema } from './referralSourceSchema';
 
 /**
  * CareerPathRegistration — user-submitted enrollments from the public
@@ -148,6 +149,10 @@ const CareerPathRegistrationSchema = new mongoose.Schema(
     countryName:   { type: String, default: '' },
 
     note: { type: String, default: '' },
+    // รู้จัก 9Expert จากช่องทางใด — the customer's answer, keys only. NOT
+    // `attribution` (ที่มา). Absent on older registrations. See
+    // referralSourceSchema.js.
+    referralSource: { type: ReferralSourceSchema, default: undefined },
 
     status: {
       type: String,

@@ -103,7 +103,13 @@ test('career path: unknown keys are dropped, status is forced, server-owned fiel
     [{ courseName: 'C' }],
     { host: 'www.9experttraining.com' },
   );
-  for (const k of CAREER_PATH_PAYLOAD_KEYS) assert.equal(out[k], `v-${k}`, `${k} was dropped`);
+  // `referralSource` is listed (the client sends it) but REPLACED by its
+  // cleaned form — a string is not a valid answer, so it stores no key.
+  for (const k of CAREER_PATH_PAYLOAD_KEYS) {
+    if (k === 'referralSource') continue;
+    assert.equal(out[k], `v-${k}`, `${k} was dropped`);
+  }
+  assert.equal('referralSource' in out, false, 'an invalid referral answer passed through raw');
   assert.equal(out.status, CAREER_PATH_INITIAL_STATUS);
   for (const k of ['adminNotes', '_id', 'qz_tag', 'abuseFlags']) assert.equal(k in out, false, `${k} passed through`);
   assert.deepEqual(out.selectedCourses, [{ courseName: 'C' }]);

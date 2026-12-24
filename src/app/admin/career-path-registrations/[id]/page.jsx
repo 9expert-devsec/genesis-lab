@@ -10,6 +10,8 @@ import { typedAttendeeRows } from '@/lib/registration/careerPathRoster';
 import { isTransfer } from '@/lib/career-paths/prerequisiteOrder';
 import { formatRoundDays } from '@/lib/schedule/roundDateLabel';
 import { attributionSummary, ATTRIBUTION_EMPTY_LABEL } from '@/lib/attribution/attribution';
+import { NOT_SPECIFIED_LABEL } from '@/lib/orNotSpecified';
+import { REFERRAL_SOURCE_QUESTION, referralSourceRows } from '@/lib/registration/referralSource';
 import {
   requestMetaSummary, REQUEST_META_TITLE, REQUEST_META_EMPTY_LABEL, UNTRUSTED_ORIGIN_LABEL,
 } from '@/lib/registration/requestMeta';
@@ -248,6 +250,8 @@ export default async function RegistrationDetailPage({ params }) {
         </Section>
       )}
 
+      <ReferralSourceSection referralSource={reg.referralSource} />
+
       <AttributionSection attribution={reg.attribution} requestMeta={reg.requestMeta} />
 
       <RecordHistory menu="career_path_registrations" entity="registration" recordId={String(reg._id)} />
@@ -274,6 +278,22 @@ function Row({ label, value }) {
       </div>
       <div className="text-sm text-9e-navy dark:text-white">{value || '—'}</div>
     </div>
+  );
+}
+
+/**
+ * รู้จัก 9Expert จากช่องทางใด — what the CUSTOMER said. Read-only, and its own
+ * section rather than rows in ที่มา, which is the automatic UTM record. An older
+ * registration has no answer and shows the shared NOT_SPECIFIED_LABEL.
+ */
+function ReferralSourceSection({ referralSource }) {
+  const rows = referralSourceRows(referralSource);
+  return (
+    <Section title={REFERRAL_SOURCE_QUESTION}>
+      {rows
+        ? rows.map((row) => <Row key={row.label} label={row.label} value={row.value} />)
+        : <p className="text-sm italic text-9e-slate-dp-50 dark:text-[#94a3b8]">{NOT_SPECIFIED_LABEL}</p>}
+    </Section>
   );
 }
 

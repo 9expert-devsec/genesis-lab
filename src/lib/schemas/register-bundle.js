@@ -9,6 +9,11 @@ import {
   invoiceContradictsFlag,
   invoiceSchema,
 } from '@/lib/schemas/register-public';
+// ADDED beside the statements above — the standing rule in this repo.
+// "รู้จัก 9Expert จากช่องทางใด": optional HERE (the server accepts a missing
+// answer), required by the form. See lib/schemas/referralSource.js.
+import { referralSourceSchema } from '@/lib/schemas/referralSource';
+import { emptyReferralSource } from '@/lib/registration/referralSource';
 
 /**
  * What a CUSTOMER may send when requesting a quotation for a bundle.
@@ -110,6 +115,8 @@ export const bundleRegistrationSchema = z
     invoice:        invoiceSchema.optional().nullable(),
 
     notes: z.string().trim().max(500).optional().or(z.literal('')),
+    // One answer per REQUEST — buildBundleLegs copies it onto every leg.
+    referralSource: referralSourceSchema,
 
     consent: consentSchema.optional().nullable(),
   })
@@ -207,5 +214,6 @@ export const bundleRegistrationDefaults = {
   requestInvoice: true,
   invoice:        null,
   notes: '',
+  referralSource: emptyReferralSource(),
   consent: null,
 };

@@ -58,6 +58,15 @@ import { withAttribution } from '@/lib/attribution/attributionStore';
 import { trackRegisterBundle } from '@/lib/analytics/conversions';
 import { BUNDLE_TERMS_TITLE } from '@/lib/registration/bundleTerms';
 import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
+// รู้จัก 9Expert จากช่องทางใด: one control, one rule, one display text. The
+// Bundle Promotion column of the marketing report reads it from every leg.
+import { ReferralSourceFormField, withReferralSourceRequired } from '@/components/registration/ReferralSourceField';
+import {
+  REFERRAL_MESSAGES,
+  REFERRAL_SOURCE_QUESTION,
+  formatReferralSource,
+  isReferralSourceComplete,
+} from '@/lib/registration/referralSource';
 
 /**
  * Keyed to THIS form and version. The pair is stored inside the payload and
@@ -65,6 +74,10 @@ import { HoneypotField, readHoneypot } from '@/components/forms/HoneypotField';
  * different bundle cannot be poured into this one's fields.
  */
 const STORAGE_KEY = 'registration-bundle-v1';
+
+// The server schema accepts a missing referral answer (old tabs); the form
+// does not. Built once — see withReferralSourceRequired.
+const bundleFormResolver = withReferralSourceRequired(zodResolver(bundleRegistrationSchema));
 const FORMDATA_KEY = 'registration-bundle-formdata-v1';
 const RESULT_KEY = 'registration-bundle-result-v1';
 /**
@@ -476,12 +489,17 @@ export function BundleWizard({
    * incomplete, and bounce a customer off their own confirmation back to a
    * picker for a package they have already requested.
    */
+  // A confirmed draft saved BEFORE the referral question existed has no answer.
+  // The review step sends it back to the FORM — every typed field restores from
+  // the same draft, the picks are untouched — where the question is flagged.
+  const formDataReady = Boolean(formData) && isReferralSourceComplete(formData.referralSource);
+
   useEffect(() => {
     if (!hydrated) return;
     if ((currentStep === 2 || currentStep === 3) && !picksOk) router.replace(stepHref(1));
-    else if (currentStep === 3 && !formData) router.replace(stepHref(2));
+    else if (currentStep === 3 && !formDataReady) router.replace(stepHref(2));
     else if (currentStep === LAST_STEP && !result) router.replace(stepHref(1));
-  }, [hydrated, currentStep, picksOk, formData, result, router, stepHref]);
+  }, [hydrated, currentStep, picksOk, formDataReady, result, router, stepHref]);
 
   /**
    * Step 1 → step 2. `picksOk` is the SAME gate the submit button runs, so a
@@ -734,13 +752,14 @@ export function BundleWizard({
                 pageId={pageId}
                 sectionId={sectionId}
                 initialValues={formData ?? restoredFromStorage}
+                askReferral={Boolean(formData) && !formDataReady}
                 onSubmit={handleFormSubmit}
                 backHref={stepHref(1)}
                 backLabel="กลับไปเลือกรอบ"
               />
             )}
 
-            {currentStep === 3 && formData && (
+            {currentStep === 3 && formDataReady && (
               <BundleStepReview
                 data={formData}
                 onBack={handleBack}
@@ -992,6 +1011,8 @@ export function BundleStepForm({
    * the render tier does — reads as it did.
    */
   backLabel = 'กลับไปดูโปรโมชัน',
+  // True when the review step sent an old draft back: the question is flagged.
+  askReferral = false,
 }) {
   const {
     register,
@@ -999,15 +1020,28 @@ export function BundleStepForm({
     control,
     watch,
     setValue,
+    setError,
     // ADDED: the LIVE attendee values, which AttendeesList needs to resize its
     // row array without losing what is already typed in it.
     getValues,
     formState: { errors, isSubmitted },
   } = useForm({
-    resolver: zodResolver(bundleRegistrationSchema),
+    resolver: bundleFormResolver,
     defaultValues: { ...bundleRegistrationDefaults, ...(initialValues ?? {}), pageId, sectionId },
     mode: 'onSubmit',
   });
+
+  // Sent back by a draft that predates the question: flag it AT the question
+  // and bring it into view, once.
+  useEffect(() => {
+    if (!askReferral) return;
+    setError('referralSource.channel', { type: 'referralSource', message: REFERRAL_MESSAGES.channelRequired });
+    const timer = setTimeout(() => {
+      document.querySelector('[data-section="referral-source"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <form className="space-y-8" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -1024,6 +1058,10 @@ export function BundleStepForm({
       />
 
       <InvoiceFields register={register} watch={watch} setValue={setValue} errors={errors} />
+
+      <section className="rounded-9e-lg border border-[var(--surface-border)] bg-[var(--surface)] p-6">
+        <ReferralSourceFormField control={control} setValue={setValue} />
+      </section>
 
       <section className="rounded-9e-lg border border-[var(--surface-border)] bg-[var(--surface)] p-6">
         <h2 className="mb-4 text-base font-bold text-[var(--text-primary)]">หมายเหตุเพิ่มเติม</h2>
@@ -1143,6 +1181,10 @@ export function BundleStepReview({
           <InvoiceView invoice={data.invoice} />
         </Section>
       )}
+
+      <Section title={REFERRAL_SOURCE_QUESTION}>
+        <p className="text-base text-[var(--text-primary)]">{formatReferralSource(data.referralSource)}</p>
+      </Section>
 
       {data.notes && (
         <Section title="หมายเหตุ">

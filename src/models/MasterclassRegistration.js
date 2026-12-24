@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AttributionSchema } from './attributionSchema';
 import { RequestMetaSchema } from './requestMetaSchema';
+import { ReferralSourceSchema } from './referralSourceSchema';
 
 // Reuse address sub-schemas inline (same shape as RegisterPublic)
 const ThaiAddressSchema = new mongoose.Schema(
@@ -141,6 +142,10 @@ const MasterclassRegistrationSchema = new mongoose.Schema(
     consent: { type: ConsentSchema, default: null },
 
     notes:     { type: String, trim: true, maxlength: 500 },
+    // รู้จัก 9Expert จากช่องทางใด — the customer's answer, keys only. NOT
+    // `attribution` (ที่มา) and NOT `source`. Absent on older registrations.
+    // See referralSourceSchema.js.
+    referralSource: { type: ReferralSourceSchema, default: undefined },
     status:    { type: String, enum: ['pending', 'confirmed', 'paid', 'cancelled'], default: 'pending' },
     source:    { type: String, default: 'web' },
     ipAddress: { type: String },

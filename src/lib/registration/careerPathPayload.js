@@ -22,11 +22,15 @@
  *   · `requestMeta` — the request headers the ACTION read (requestMetaFor);
  *     whatever the payload carried under that name is discarded;
  *   · `status` — always CAREER_PATH_INITIAL_STATUS;
- *   · `abuseFlags` — from the honeypot only (lib/security/honeypot.js).
+ *   · `abuseFlags` — from the honeypot only (lib/security/honeypot.js);
+ *   · `referralSource` — the customer's รู้จัก 9Expert จากช่องทางใด answer,
+ *     CLEANED (keys only, detail for the chosen channel only). Absent or
+ *     invalid → no key; the action refuses an invalid one before this runs.
  */
 import { buildAttribution } from '@/lib/attribution/attribution';
 import { requestMetaField } from '@/lib/registration/requestMeta';
 import { HONEYPOT_FIELD, abuseFlagsField } from '@/lib/security/honeypot';
+import { referralSourceField } from '@/lib/registration/referralSource';
 
 /** The model's initial status (CareerPathRegistration.status default). */
 export const CAREER_PATH_INITIAL_STATUS = 'ลงทะเบียน';
@@ -62,6 +66,8 @@ export const CAREER_PATH_PAYLOAD_KEYS = Object.freeze([
   'subdistrict',
   'zipcode',
   'note',
+  // Listed because the client sends it; REPLACED below by its cleaned form.
+  'referralSource',
 ]);
 
 export function careerPathCreatePayload(data, selectedCourses, requestMeta = undefined) {
@@ -69,6 +75,7 @@ export function careerPathCreatePayload(data, selectedCourses, requestMeta = und
   for (const key of CAREER_PATH_PAYLOAD_KEYS) {
     if (data && Object.prototype.hasOwnProperty.call(data, key)) picked[key] = data[key];
   }
+  delete picked.referralSource;
   return {
     ...picked,
     selectedCourses,
@@ -78,5 +85,6 @@ export function careerPathCreatePayload(data, selectedCourses, requestMeta = und
     // overwritten — by the server-read headers, or by undefined (not stored).
     requestMeta: requestMetaField(requestMeta).requestMeta,
     ...abuseFlagsField(data?.[HONEYPOT_FIELD]),
+    ...referralSourceField(data?.referralSource),
   };
 }

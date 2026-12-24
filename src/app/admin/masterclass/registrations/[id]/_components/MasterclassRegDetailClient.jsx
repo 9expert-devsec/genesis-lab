@@ -13,6 +13,8 @@ import {
   requestMetaSummary, REQUEST_META_TITLE, REQUEST_META_EMPTY_LABEL, UNTRUSTED_ORIGIN_LABEL,
 } from '@/lib/registration/requestMeta';
 import { withListQuery } from '@/lib/masterclass/registrationListQuery';
+import { NOT_SPECIFIED_LABEL } from '@/lib/orNotSpecified';
+import { REFERRAL_SOURCE_QUESTION, referralSourceRows } from '@/lib/registration/referralSource';
 import {
   updateMasterclassRegistrationStatus,
   deleteMasterclassRegistration,
@@ -248,6 +250,10 @@ export function MasterclassRegDetailClient({ reg, listQuery = '' }) {
             </>
           )}
         </Card>
+
+        {/* What the CUSTOMER said — not the automatic "ที่มา" card below. This
+            screen shows no customer note, so it sits just above ที่มา. */}
+        <ReferralSourceCard referralSource={reg.referralSource} />
 
         <AttributionCard attribution={reg.attribution} requestMeta={reg.requestMeta} />
 
@@ -607,6 +613,18 @@ function Row({ label, value }) {
       <dt className="w-full text-xs font-medium uppercase tracking-wide text-[var(--text-muted)] sm:w-40 sm:flex-none">{label}</dt>
       <dd className="text-sm text-[var(--text-primary)] break-words">{value || '—'}</dd>
     </div>
+  );
+}
+
+/** รู้จัก 9Expert จากช่องทางใด — read-only; an older registration shows NOT_SPECIFIED_LABEL. */
+function ReferralSourceCard({ referralSource }) {
+  const rows = referralSourceRows(referralSource);
+  return (
+    <Card title={REFERRAL_SOURCE_QUESTION}>
+      {rows
+        ? <dl className="space-y-3">{rows.map((row) => <Row key={row.label} label={row.label} value={row.value} />)}</dl>
+        : <p className="text-sm italic text-[var(--text-muted)]">{NOT_SPECIFIED_LABEL}</p>}
+    </Card>
   );
 }
 
