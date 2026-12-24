@@ -77,8 +77,12 @@ export function ReferralSourceField({
 
   const pick = (key) => onChange(selectReferralChannel(current, key));
 
+  // 16px native radios: the browser draws the selected dot in proportion and
+  // centred, in the accent colour. Each sits in a one-line-tall wrapper (1lh of
+  // the label's own font) so it centres on the label's FIRST line even when a
+  // long label wraps; py-2 keeps a single-line row exactly 36px (min-h-9).
   const radioCls = cn(
-    'h-[22px] w-[22px] shrink-0 cursor-pointer accent-9e-action dark:accent-9e-air',
+    'h-4 w-4 shrink-0 cursor-pointer accent-9e-action dark:accent-9e-air',
     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-9e-action',
   );
 
@@ -117,21 +121,23 @@ export function ReferralSourceField({
           <label
             key={option.key}
             className={cn(
-              'flex min-h-9 min-w-0 cursor-pointer items-center gap-3 py-1',
+              'flex min-h-9 min-w-0 cursor-pointer items-start gap-2 py-2',
               option.key === REFERRAL_PAST_CUSTOMER && 'sm:col-span-2',
             )}
           >
-            <input
-              type="radio"
-              name={`${baseId}-channel`}
-              value={option.key}
-              checked={channel === option.key}
-              onChange={() => pick(option.key)}
-              ref={i === 0 ? inputRef : undefined}
-              aria-invalid={channelError ? true : undefined}
-              aria-describedby={channelError ? channelErrorId : undefined}
-              className={radioCls}
-            />
+            <span className={cn('flex h-[1lh] shrink-0 items-center', optionClassName)}>
+              <input
+                type="radio"
+                name={`${baseId}-channel`}
+                value={option.key}
+                checked={channel === option.key}
+                onChange={() => pick(option.key)}
+                ref={i === 0 ? inputRef : undefined}
+                aria-invalid={channelError ? true : undefined}
+                aria-describedby={channelError ? channelErrorId : undefined}
+                className={radioCls}
+              />
+            </span>
             <span className={cn('min-w-0', optionClassName)}>{option.label}</span>
           </label>
         ))}
@@ -163,17 +169,19 @@ export function ReferralSourceField({
             </legend>
             <div className="mt-1 space-y-1">
               {PAST_CUSTOMER_TYPES.map((option) => (
-                <label key={option.key} className="flex min-h-9 cursor-pointer items-center gap-3 py-1">
-                  <input
-                    type="radio"
-                    name={`${baseId}-past`}
-                    value={option.key}
-                    checked={current.pastCustomerType === option.key}
-                    onChange={() => onChange({ ...current, pastCustomerType: option.key })}
-                    aria-invalid={pastError ? true : undefined}
-                    aria-describedby={pastError ? pastErrorId : undefined}
-                    className={radioCls}
-                  />
+                <label key={option.key} className="flex min-h-9 cursor-pointer items-start gap-2 py-2">
+                  <span className={cn('flex h-[1lh] shrink-0 items-center', optionClassName)}>
+                    <input
+                      type="radio"
+                      name={`${baseId}-past`}
+                      value={option.key}
+                      checked={current.pastCustomerType === option.key}
+                      onChange={() => onChange({ ...current, pastCustomerType: option.key })}
+                      aria-invalid={pastError ? true : undefined}
+                      aria-describedby={pastError ? pastErrorId : undefined}
+                      className={radioCls}
+                    />
+                  </span>
                   <span className={cn('min-w-0', optionClassName)}>{option.label}</span>
                 </label>
               ))}
