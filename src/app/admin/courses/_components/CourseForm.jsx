@@ -43,6 +43,7 @@ import { withListQuery } from '@/lib/courses/adminListQuery';
  */
 import { COURSE_SECTION_LABELS } from '@/lib/courseSectionNav';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { PrivateCourseRenameDialog } from './PrivateCourseRenameDialog';
 import { courseLinkHref } from '@/lib/courses/courseLinkHref';
 
 /**
@@ -236,6 +237,8 @@ export function CourseForm({
   const leavingRef = useRef(false);   // a leave the guard itself authorised
   const [pendingHref, setPendingHref] = useState(null);
   const [dirty, setDirty] = useState(false);
+  // The PRIVATE course's "เปลี่ยนรหัส" dialog — see PrivateCourseRenameDialog.
+  const [renameOpen, setRenameOpen] = useState(false);
   // Stamp of the last fully-successful save. Shown in the header, and dropped
   // the moment the form is edited again so it can never describe stale state.
   const [savedAt, setSavedAt] = useState(null);
@@ -1031,7 +1034,34 @@ export function CourseForm({
               to the DRY RUN, which writes nothing and offers no rename control;
               a rename is a two-phase migration and deliberately does not belong
               on this form. */}
-          {mode === 'edit' && (
+          {/* A PRIVATE course is renamed here, by renamePrivateCourse (genesis
+              only — it has no MSDB row for the rename screen to work with).
+              Disabled while the form is dirty: renaming under unsaved edits
+              would let this open form save stale data over the renamed course,
+              and the reload that follows a rename would drop those edits. */}
+          {mode === 'edit' && privateCourse && (
+            <div className="mt-1 text-xs text-[var(--text-muted)]">
+              <button
+                type="button"
+                onClick={() => setRenameOpen(true)}
+                disabled={dirty}
+                className="font-semibold text-9e-action hover:underline disabled:cursor-not-allowed disabled:text-[var(--text-muted)] disabled:no-underline"
+              >
+                เปลี่ยนรหัส
+              </button>
+              {dirty && (
+                <span className="ml-2">— บันทึกหรือยกเลิกการแก้ไขที่ค้างอยู่ก่อน จึงจะเปลี่ยนรหัสได้</span>
+              )}
+              <PrivateCourseRenameDialog
+                open={renameOpen}
+                privateId={initial?._id}
+                currentCode={courseId}
+                hasExtension={Boolean(extension)}
+                onClose={() => setRenameOpen(false)}
+              />
+            </div>
+          )}
+          {mode === 'edit' && !privateCourse && (
             <p className="mt-1 text-xs text-[var(--text-muted)]">
               ต้องเปลี่ยนรหัส?{' '}
               {/* CARRIES THE CODE, so the admin who was just looking at this

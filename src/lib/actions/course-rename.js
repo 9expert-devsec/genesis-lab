@@ -89,6 +89,8 @@ import {
   detectRenameState,
 } from '@/lib/courses/renameCoursePlan';
 import { outlinePublicPath } from '@/lib/courses/courseOutline';
+import { findPrivateCourseIdentityInsensitive } from '@/lib/courses/privateCourseCodes';
+import { privateRenameExplanation, privateEditPath } from '@/lib/courses/privateRenameNotice';
 
 import { CourseExtension } from '@/models/CourseExtension';
 import CourseOutlineFile from '@/models/CourseOutlineFile';
@@ -174,6 +176,31 @@ export async function renameCourseCode({ oldCode, newCode, previewToken } = {}) 
   if (from === to) return fail('รหัสใหม่เหมือนรหัสเดิมทุกประการ');
 
   /**
+   * ── A PRIVATE COURSE IS NOT RENAMED HERE ─────────────────────────────────
+   * It has no MSDB row and therefore no upstreamId, so this flow used to stop
+   * at the anchor check and tell the admin to run a backfill that can never
+   * help. It is renamed from its own edit page (renamePrivateCourse). Checked
+   * BEFORE the preview so the refusal is this explanation and nothing else;
+   * a failed lookup refuses too.
+   */
+  let privateFrom;
+  try {
+    privateFrom = await findPrivateCourseIdentityInsensitive(from);
+  } catch (err) {
+    return fail(
+      `ตรวจสอบไม่ได้ว่า "${from}" เป็น Private Course หรือไม่ — กรุณาลองใหม่ (${err?.message ?? 'lookup failed'})`,
+      { wroteUpstream: false, wroteGenesis: false }
+    );
+  }
+  if (privateFrom) {
+    return fail(privateRenameExplanation(privateFrom.course_id), {
+      privateCourse: { id: privateFrom._id, editPath: privateEditPath(privateFrom._id) },
+      wroteUpstream: false,
+      wroteGenesis: false,
+    });
+  }
+
+  /**
    * RE-RUN THE PREVIEW AT WRITE TIME. Not a re-read of what the caller sent:
    * the whole point is to compare live state against what they were shown.
    */
@@ -222,7 +249,7 @@ export async function renameCourseCode({ oldCode, newCode, previewToken } = {}) 
    */
   const upstreamHit = preview.selfUpstream?.proven ? null : preview.collision.inMsdb;
   const clash = codeTaken(to, {
-    liveCodes: [upstreamHit, preview.collision.inExtension].filter(Boolean),
+    liveCodes: [upstreamHit, preview.collision.inExtension, preview.collision.inPrivate].filter(Boolean),
     formerCodes: allFormer,
     exceptCode: from,
   });

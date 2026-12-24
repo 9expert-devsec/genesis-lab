@@ -31,6 +31,7 @@ import { requireAdmin } from '@/lib/actions/auth';
 import { listPublicCourses } from '@/lib/api/public-courses';
 import { normalizeCourseCode } from '@/lib/courses/courseOrder';
 import { buildRenamePreview } from '@/lib/courses/renameCoursePreview';
+import { listPrivateCourseCodes } from '@/lib/courses/privateCourseCodes';
 
 import { CourseExtension } from '@/models/CourseExtension';
 import CourseOutlineFile from '@/models/CourseOutlineFile';
@@ -94,6 +95,7 @@ export async function previewCourseCodeRename({ oldCode, newCode } = {}) {
     registerCount,
     careerRegRows,
     careerRegCount,
+    privateCodes,
   ] = await Promise.all([
     listPublicCourses({ includeHidden: true }).catch(() => ({ items: [] })),
     // `upstreamId` — the anchor. Read here rather than in a second query
@@ -126,6 +128,10 @@ export async function previewCourseCodeRename({ oldCode, newCode } = {}) {
     RegisterPublic.countDocuments({ courseCode: from }),
     CareerPathRegistration.find({ courseCode: from }, { courseCode: 1, _id: 1 }).limit(ROW_SAMPLE).lean(),
     CareerPathRegistration.countDocuments({ courseCode: from }),
+    // Private codes: a private OLD code is sent to its own edit page, and a
+    // private NEW code is a collision. NOT caught to []: a failed read here
+    // would let a rename into a private course's code through.
+    listPrivateCourseCodes(),
   ]);
 
   /**
@@ -149,6 +155,7 @@ export async function previewCourseCodeRename({ oldCode, newCode } = {}) {
     extensionCodes: (extensionAll ?? []).map(String),
     urlAlias: extensionRows?.[0]?.urlAlias ?? '',
     outlineLangs: (outlineRows ?? []).map((r) => r.lang).filter(Boolean),
+    privateCodes: privateCodes ?? [],
     matches: {
       courseExtension: extensionRows ?? [],
       courseOutlineFile: outlineRows ?? [],

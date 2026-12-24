@@ -59,6 +59,18 @@ const ALLOWED = {
   // create has always made; it writes nothing.
   courseIdRefusal: ['all', 'findCourseCodeInsensitive', 'findCourseExtensionCodeInsensitive',
     'findPrivateCourseCodeInsensitive', 'courseIdConflict'],
+  // The private CODE rename. Its only upstream contact is READS: the shared
+  // duplicate guard above, and checkAliasAvailable's cached course list (does
+  // the new derived path shadow a course?). The decisions are pure
+  // (privateRenamePlan); the writes are privateCourseRenameStore, pinned below.
+  renamePrivateCourse: [
+    'requireAdmin', 'getPrivateCourse', 'String', 'all', 'push',
+    'normaliseNewCode', 'courseIdRefusal', 'findFormerCodeOwners', 'checkAliasAvailable',
+    'derivedAlias', 'countOutlineRows', 'findExtensionForRename',
+    'privateRenameRefusal', 'planPrivateRename', 'runPrivateRename',
+    'readBackPrivateRename', 'describeFailedRename',
+    'revalidatePath', 'derivedCoursePath', 'recordAdminActionAfter',
+  ],
 };
 
 for (const [name, allowed] of Object.entries(ALLOWED)) {
@@ -78,6 +90,25 @@ test('the private store imports no upstream client at all', () => {
   );
   assert.doesNotMatch(STORE.code, /\b(aiFetch|msdbCreate|msdbUpdate|msdbDelete)\b/);
   assert.match(STORE.code, /import\('@\/models\/PrivateCourse'\)/, 'CONTROL: it does reach its own model');
+});
+
+test('the private RENAME store and plan import no upstream client at all', () => {
+  const RENAME_STORE = readSource('src/lib/courses/privateCourseRenameStore.js');
+  const RENAME_PLAN = readSource('src/lib/courses/privateRenamePlan.js');
+  for (const src of [RENAME_STORE, RENAME_PLAN]) {
+    assert.doesNotMatch(src.withImports, /from '@\/lib\/api\//, 'no upstream client of any kind');
+    assert.doesNotMatch(src.withImports, /import\('@\/lib\/api\//);
+    assert.doesNotMatch(src.code, /\b(aiFetch|msdbCreate|msdbUpdate|msdbDelete|bustUpstream)\b/);
+  }
+  // CONTROL: the store really does reach the three genesis models it writes.
+  for (const model of ['PrivateCourse', 'CourseExtension', 'CourseOutlineFile']) {
+    assert.match(RENAME_STORE.code, new RegExp(`import\\('@/models/${model}'\\)`), model);
+  }
+});
+
+test('updatePrivateCourse still ignores course_id — only renamePrivateCourse moves the code', () => {
+  assert.match(STORE.code, /const \{ course_id: _ignored, \.\.\.rest \} = privateCourseDoc\(body\);/);
+  assert.match(STORE.code, /M\.findByIdAndUpdate\(id, \{ \$set: rest \}/);
 });
 
 // ── round 2b: custom private programs / skills ─────────────────────────────

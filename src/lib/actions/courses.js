@@ -66,12 +66,28 @@ import { outlineFromFormValue } from '@/lib/courses/courseOutline';
 import { checkboxBool, courseTypeFlags } from '@/lib/courses/courseTypeFlags';
 import { courseIdConflict } from '@/lib/courses/courseIdAvailability';
 import { findCourseExtensionCodeInsensitive, deleteCourseExtension } from '@/lib/actions/course-extensions';
+import { checkAliasAvailable } from '@/lib/actions/course-extensions';
 import {
   findPrivateCourseCodeInsensitive,
   insertPrivateCourse,
   updatePrivateCourseDoc,
   removePrivateCourse,
+  getPrivateCourse,
 } from '@/lib/courses/privateCourseStore';
+import {
+  normaliseNewCode,
+  privateRenameRefusal,
+  planPrivateRename,
+  describeFailedRename,
+  derivedAlias,
+} from '@/lib/courses/privateRenamePlan';
+import {
+  findExtensionForRename,
+  findFormerCodeOwners,
+  countOutlineRows,
+  runPrivateRename,
+  readBackPrivateRename,
+} from '@/lib/courses/privateCourseRenameStore';
 import { privateTaxonomyFields, exactlyOneProgram } from '@/lib/courses/privateProgramRule';
 import { msdbCreate, msdbUpdate, msdbDelete } from '@/lib/api/msdb-write';
 import {
@@ -727,4 +743,103 @@ export async function deletePrivateCourse(id) {
   } catch (err) {
     return { ok: false, error: err?.message ?? 'ลบ Private Course ไม่สำเร็จ' };
   }
+}
+
+/**
+ * Change a PRIVATE course's code, moving every genesis row keyed by it.
+ *
+ * Separate from renameCourseCode on purpose: that flow is MSDB-first and
+ * addressed by an upstream anchor a private course never has. NOTHING here
+ * writes to MSDB — the only upstream contact is the uncached READ inside
+ * courseIdRefusal (is the new code free in MSDB?) and checkAliasAvailable's
+ * cached list read (does the new derived path shadow an MSDB course?).
+ *
+ * Addressed by the private_courses `_id`; the OLD code is read from the stored
+ * document, never from the client. Every refusal happens before any write, and
+ * a failed lookup is a refusal. The three writes run in one transaction
+ * (lib/courses/privateCourseRenameStore); on failure the data is re-read and the
+ * admin is told exactly where it stands. Decisions: lib/courses/privateRenamePlan.
+ */
+export async function renamePrivateCourse({ id, newCode } = {}) {
+  const session = await requireAdmin('courses');
+  if (!id) return { ok: false, error: 'Missing course id' };
+
+  let stored;
+  try {
+    stored = await getPrivateCourse(id);
+  } catch (err) {
+    return { ok: false, error: `อ่าน Private Course ไม่สำเร็จ (${err?.message ?? 'read failed'})` };
+  }
+  if (!stored) return { ok: false, error: 'ไม่พบ Private Course นี้' };
+  const from = String(stored.course_id ?? '');
+
+  const typed = normaliseNewCode({ from, newCode });
+  if (!typed.ok) return typed;
+  const { to } = typed;
+
+  let extension;
+  let refusal;
+  try {
+    const [codeRefusal, formerCodeOwners, aliasRefusal, newOutlineCount, ext] = await Promise.all([
+      courseIdRefusal({ course_id: to }),
+      findFormerCodeOwners(to),
+      checkAliasAvailable(derivedAlias(to), from),
+      countOutlineRows(to),
+      findExtensionForRename(from),
+    ]);
+    extension = ext;
+    refusal = privateRenameRefusal({ from, to, codeRefusal, formerCodeOwners, aliasRefusal, newOutlineCount });
+  } catch (err) {
+    return {
+      ok: false,
+      field: 'newCode',
+      error:
+        'ตรวจสอบรหัสใหม่ไม่สำเร็จ จึงยังไม่ได้เปลี่ยนรหัส — '
+        + `กรุณาลองใหม่อีกครั้ง (${err?.message ?? 'lookup failed'})`,
+    };
+  }
+  if (refusal) return refusal;
+
+  const plan = planPrivateRename({ privateId: stored._id, from, to, extension });
+  const result = await runPrivateRename(plan);
+
+  if (!result.ok) {
+    const readBack = await readBackPrivateRename({ id, from, to });
+    const where = describeFailedRename({ from, to, readBack });
+    return {
+      ok: false,
+      error: `เปลี่ยนรหัสไม่สำเร็จ (${result.error}) — ${where.message}`,
+      state: result.unknownCommit && where.state === 'unchanged' ? 'unknown' : where.state,
+      step: result.step,
+    };
+  }
+
+  // ── Success only from here. ───────────────────────────────────────────
+  revalidatePath(ADMIN_PATH);
+  revalidatePath(`${ADMIN_PATH}/private/${id}/edit`);
+  revalidatePath(derivedCoursePath(from));
+  revalidatePath(derivedCoursePath(to));
+  if (extension?.urlAlias) revalidatePath(extension.urlAlias);
+
+  recordAdminActionAfter({
+    menu:        'courses',
+    action:      'rename',
+    // The private actions' own pair and recordId (the private_courses _id),
+    // so every audit row for one private course lines up; codes are in meta.
+    entity:      'course',
+    recordId:    String(id),
+    recordLabel: `เปลี่ยนรหัส Private Course ${from} → ${to}`,
+    before:      { code: from },
+    after:       { code: to },
+    meta:        { ...PRIVATE_META, from, to, counts: result.counts },
+    actor:       { id: session.user?.id, name: session.user?.name },
+  });
+
+  const notes = [];
+  if (!extension) {
+    notes.push(
+      `หลักสูตรนี้ไม่มีข้อมูล SEO/แกลเลอรี จึงไม่มีที่บันทึกที่อยู่เดิม — ลิงก์ ${derivedCoursePath(from)} จะใช้ไม่ได้อีกต่อไป`
+    );
+  }
+  return { ok: true, from, to, counts: result.counts, notes };
 }

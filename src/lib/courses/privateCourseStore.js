@@ -51,8 +51,10 @@ export async function insertPrivateCourse(body, { model } = {}) {
 
 /**
  * Replace the stored body with the form's. `course_id` is NOT changed by an
- * update — the code is read-only on the edit form, and renaming a private
- * course would strand its CourseExtension row, which is keyed by the code.
+ * update — the code is read-only on the edit form. Changing it here alone would
+ * strand the CourseExtension and outline rows, which are keyed by the code; a
+ * private course is renamed only through renamePrivateCourse, which moves all
+ * three together (lib/courses/privateRenamePlan).
  */
 export async function updatePrivateCourseDoc(id, body, { model } = {}) {
   const M = model ?? (await defaultModel());

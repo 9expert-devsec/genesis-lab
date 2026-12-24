@@ -27,6 +27,7 @@
 import { normalizeCourseCode } from './courseOrder';
 import { outlinePublicPath } from './courseOutline';
 import { proveSelfUpstream, SELF_UPSTREAM } from './renameUpstreamPlan';
+import { privateRenameExplanation } from './privateRenameNotice';
 
 /**
  * ── THE THREE CASE REGIMES ─────────────────────────────────────────────────
@@ -174,6 +175,10 @@ export function detachedGenesisCodes(extensionCodes = [], msdbCodes = []) {
  *        When omitted, `msdbCodes` is used and identity cannot be proved.
  * @param {string} [input.anchor] `CourseExtension.upstreamId` for the OLD code —
  *        the MSDB `_id` this row was recorded against while both sides agreed.
+ * @param {string[]} [input.privateCodes] every `private_courses.course_id`. A
+ *        private course is renamed from its own edit page (renamePrivateCourse),
+ *        so a private OLD code is refused here with that explanation, and a
+ *        private NEW code is a collision like any other.
  */
 export function buildRenamePreview({
   oldCode,
@@ -185,6 +190,7 @@ export function buildRenamePreview({
   urlAlias = '',
   matches = {},
   outlineLangs = [],
+  privateCodes = [],
 } = {}) {
   const from = clean(oldCode);
   const to = clean(newCode);
@@ -204,7 +210,9 @@ export function buildRenamePreview({
    * Above the blocked list on purpose: the identical-codes verdict below is a
    * CLAIM ABOUT THE WORLD, and it cannot be made without this.
    */
-  const detachedCodes = detachedGenesisCodes(extensionCodes, codes);
+  // Private codes are genesis-only BY DESIGN, not left behind by an MSDB
+  // rename, so they are never "detached".
+  const detachedCodes = detachedGenesisCodes(extensionCodes, [...codes, ...(privateCodes ?? [])]);
   const detached = {
     codes: detachedCodes,
     // The admin picked a code that exists only in genesis — i.e. they are
@@ -223,6 +231,8 @@ export function buildRenamePreview({
   const rowsOnFrom = readWriteStores.reduce((n, s) => n + (matches[s.key]?.length ?? 0), 0);
 
   const blocked = [];
+  const fromPrivate = from ? findInsensitive(privateCodes ?? [], from) : null;
+  if (fromPrivate) blocked.push(privateRenameExplanation(fromPrivate));
   if (!from) blocked.push('ไม่ได้ระบุรหัสเดิม');
   if (!to) blocked.push('ไม่ได้ระบุรหัสใหม่');
   if (from && to && from === to) {
@@ -299,11 +309,17 @@ export function buildRenamePreview({
     : { proven: false, reason: null, anchor: clean(anchor) || null, upstreamId: null };
 
   const selfUpstream = { ...selfProof, looksLikeIt: looksSelfUpstream };
+  // A private course holding the new code is a collision whatever else is
+  // true: its extension may not exist, so inExtension alone can miss it.
+  const inPrivateRaw = to ? findInsensitive(privateCodes ?? [], to) : null;
+  const inPrivate = inPrivateRaw && inPrivateRaw.toLowerCase() !== from.toLowerCase() ? inPrivateRaw : null;
   const collision = {
     // A PROVEN self-upstream is not a collision — it is this course's own row.
-    blocked: Boolean(((inMsdb && !selfMsdb) || (inExtension && !selfExt)) && !selfProof.proven),
+    blocked: Boolean(((inMsdb && !selfMsdb) || (inExtension && !selfExt)) && !selfProof.proven)
+      || Boolean(inPrivate),
     inMsdb: selfMsdb ? null : inMsdb,
     inExtension: selfExt ? null : inExtension,
+    inPrivate,
     mayBeSelfUpstream: looksSelfUpstream,
     selfUpstream,
   };
@@ -321,6 +337,7 @@ export function buildRenamePreview({
         : `รหัส "${to}" ถูกใช้แล้ว`
           + (collision.inMsdb ? ` — MSDB: "${collision.inMsdb}"` : '')
           + (collision.inExtension ? ` — CourseExtension: "${collision.inExtension}"` : '')
+          + (collision.inPrivate ? ` — Private Course: "${collision.inPrivate}"` : '')
     );
   }
 
