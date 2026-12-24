@@ -24,6 +24,8 @@ import { listPrograms } from '@/lib/api/programs';
 import { getOrderedPrograms } from '@/lib/actions/program-order';
 import { bustUpstream, UPSTREAM_TAGS } from '@/lib/api/bustUpstream';
 import { skills as SKILLS_CONFIG } from '@/config/site';
+import { loadHiddenCourseIds, isHiddenCourse } from '@/lib/courses/hiddenCourses';
+import { firstVisibleCourse } from '@/lib/navmenu/defaultCover';
 import {
   assessNavDowngrade,
   sectionCountsOf,
@@ -36,8 +38,10 @@ const CACHE_KEY = 'navmenu_v1';
 /**
  * Fetch a course list + first-course cover for one program/skill filter.
  * Returns { items, firstCover } — never throws (caller handles via allSettled).
+ *
+ * `hidden` is the hidden-course set, read ONCE per sync by the caller.
  */
-async function buildEntry(filter) {
+async function buildEntry(filter, hidden) {
   /**
    * includeHidden — THE SNAPSHOT STORES THE SUPERSET, getNavMenuData FILTERS.
    *
@@ -77,15 +81,20 @@ async function buildEntry(filter) {
     urlAlias: aliasMap[String(c.course_id).toUpperCase()] ?? null,
   }));
 
+  // The cover comes from the first course a visitor can SEE. `items` keeps
+  // the superset (above), but a cover built from a hidden `items[0]` is
+  // cleared on read by filterNavMenuGroups and column 4 opened empty —
+  // measured on production for CLAUDE, the first program. All hidden → null.
   let firstCover = null;
-  if (items?.[0]?.course_id) {
-    const detail = await getCourseByCode(items[0].course_id);
+  const coverCourse = firstVisibleCourse(items, (id) => isHiddenCourse(hidden, id));
+  if (coverCourse) {
+    const detail = await getCourseByCode(coverCourse.course_id);
     if (detail) {
       firstCover = {
-        course_id: items[0].course_id,
-        course_name: items[0].course_name ?? '',
+        course_id: coverCourse.course_id,
+        course_name: coverCourse.course_name ?? '',
         course_cover_url: detail.course_cover_url ?? null,
-        urlAlias: aliasMap[String(items[0].course_id).toUpperCase()] ?? null,
+        urlAlias: aliasMap[String(coverCourse.course_id).toUpperCase()] ?? null,
       };
     }
   }
@@ -123,6 +132,11 @@ export async function syncNavMenuData({ allowShrink = false, actor = 'system:cro
   // decision rather than an oversight.
   bustUpstream(UPSTREAM_TAGS.PROGRAMS, UPSTREAM_TAGS.PUBLIC_COURSES);
 
+  // Once per sync, shared by every group. Only picks each group's cover —
+  // `items` still stores the superset. Fails open to an empty set (the old
+  // behaviour: cover from the first listed course).
+  const hidden = await loadHiddenCourseIds();
+
   // ── Programs ──────────────────────────────────────────────────────
   const programsData = {};
   try {
@@ -133,7 +147,7 @@ export async function syncNavMenuData({ allowShrink = false, actor = 'system:cro
       programs.map(async (p) => {
         const pid = String(p.program_id ?? p._id ?? '');
         try {
-          const entry = await buildEntry({ program: pid });
+          const entry = await buildEntry({ program: pid }, hidden);
           // Mega menu is a public-course browser: omit programs that have
           // no public courses (e.g. online-only programs) so they don't
           // render as empty menu items.
@@ -156,7 +170,7 @@ export async function syncNavMenuData({ allowShrink = false, actor = 'system:cro
     SKILLS_CONFIG.map(async (s) => {
       const sid = s.upstreamId;
       try {
-        skillsData[sid] = await buildEntry({ skill: sid });
+        skillsData[sid] = await buildEntry({ skill: sid }, hidden);
       } catch (err) {
         errors.push(`skill:${sid}: ${err.message}`);
         skillsData[sid] = { items: [], firstCover: null };

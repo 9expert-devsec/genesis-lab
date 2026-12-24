@@ -33,6 +33,7 @@ import {
 } from '@/lib/heroOverlay';
 import { sortSkillsByAdminOrder } from '@/lib/navmenu/skillOrder';
 import { composeCoursePreview } from '@/lib/navmenu/coursePreview';
+import { col4Default, createLatestGate } from '@/lib/navmenu/defaultCover';
 import { DesktopSkillRows, MobileSkillRows } from '@/components/layout/SkillMenuRows';
 import {
   getCoursesByProgram,
@@ -643,6 +644,11 @@ function DesktopMega({
     if (!isOpen) {
       setCol1Active('programs');
       setCol2HoveredKey(null);
+      // Anything still in flight belongs to a panel that is gone.
+      groupGate.current.claim();
+      col4Gate.current.claim();
+      setCol3Loading(false);
+      setCol4Loading(false);
     }
   }, [isOpen]);
 
@@ -685,6 +691,13 @@ function DesktopMega({
   // Cache: `course:<course_id>` → { course_id, course_name, course_cover_url }
   const coverCache = useRef(new Map());
 
+  // Only the LATEST hover may write. A slow response for a program, skill or
+  // course the visitor has already left is dropped instead of overwriting the
+  // columns (see lib/navmenu/defaultCover). Col 3 and Col 4 have separate
+  // gates: a course hover replaces Col 4 but must not invalidate Col 3.
+  const groupGate = useRef(createLatestGate());
+  const col4Gate = useRef(createLatestGate());
+
   // Force re-render when a cache populates (for the Col 2 count badges)
   const [, forceUpdate] = useReducer((x) => x + 1, 0);
 
@@ -713,7 +726,10 @@ function DesktopMega({
       return;
     }
     // Career Path / TNHS / Online don't use the Col 3/4 drill-down.
+    groupGate.current.claim();
+    col4Gate.current.claim();
     setCol3Courses([]);
+    setCol3Loading(false);
     setCol4Preview(null);
     setCol4Loading(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -724,68 +740,68 @@ function DesktopMega({
   //   2. MongoDB snapshot from SSR (navMenuData) — instant, survives refresh
   //   3. live upstream fetch — fallback when the cron snapshot has a miss
   // The default cover (firstCover) seeds Col 4 immediately; a Col 3 course
-  // hover later overrides it via handleCourseHover.
+  // hover later overrides it via handleCourseHover. A group with courses but
+  // NO firstCover (its stored cover pointed at a since-hidden course) loads
+  // its first listed course's cover through handleCourseHover — the same
+  // path, cache and skeleton as a row hover — so Col 4 never opens empty.
   async function handleProgramHover(program) {
     const pid = String(program.program_id ?? program._id ?? '');
     setCol2HoveredKey(pid); // keep this row highlighted while its courses show in Col 3
-    const key = `program:${pid}`;
-
-    if (coursesCache.current.has(key)) {
-      const cached = coursesCache.current.get(key);
-      setCol3Courses(cached.items);
-      setCol4Preview(cached.firstCover ?? null);
-      return;
-    }
-
-    const dbCached = navMenuData.programs?.[pid];
-    if (dbCached?.items?.length > 0) {
-      coursesCache.current.set(key, dbCached); // promote to in-memory
-      setCol3Courses(dbCached.items);
-      setCol4Preview(dbCached.firstCover ?? null);
-      forceUpdate();
-      return;
-    }
-
-    setCol3Loading(true);
-    setCol3Courses([]);
-    setCol4Preview(null);
-    const result = await getCoursesByProgram(pid);
-    coursesCache.current.set(key, result);
-    setCol3Courses(result.items);
-    setCol4Preview(result.firstCover ?? null);
-    setCol3Loading(false);
-    forceUpdate(); // show count badge now that cache is populated
+    await resolveGroup(`program:${pid}`, navMenuData.programs?.[pid], () =>
+      getCoursesByProgram(pid)
+    );
   }
 
   async function handleSkillHover(skill) {
     setCol2HoveredKey(skill.upstreamId); // keep this row highlighted while its courses show in Col 3
-    const key = `skill:${skill.upstreamId}`;
+    await resolveGroup(`skill:${skill.upstreamId}`, navMenuData.skills?.[skill.upstreamId], () =>
+      getCoursesBySkill(skill.upstreamId)
+    );
+  }
 
-    if (coursesCache.current.has(key)) {
-      const cached = coursesCache.current.get(key);
-      setCol3Courses(cached.items);
-      setCol4Preview(cached.firstCover ?? null);
-      return;
-    }
+  async function resolveGroup(key, dbCached, fetchLive) {
+    const groupToken = groupGate.current.claim();
+    // Claimed now, so a cover still loading for the group just left cannot
+    // land after this one has taken Col 4.
+    const col4Token = col4Gate.current.claim();
 
-    const dbCached = navMenuData.skills?.[skill.upstreamId];
-    if (dbCached?.items?.length > 0) {
+    let entry = coursesCache.current.get(key) ?? null;
+    if (!entry && dbCached?.items?.length > 0) {
+      entry = dbCached;
       coursesCache.current.set(key, dbCached); // promote to in-memory
-      setCol3Courses(dbCached.items);
-      setCol4Preview(dbCached.firstCover ?? null);
       forceUpdate();
-      return;
     }
 
-    setCol3Loading(true);
-    setCol3Courses([]);
-    setCol4Preview(null);
-    const result = await getCoursesBySkill(skill.upstreamId);
-    coursesCache.current.set(key, result);
-    setCol3Courses(result.items);
-    setCol4Preview(result.firstCover ?? null);
-    setCol3Loading(false);
-    forceUpdate(); // show count badge now that cache is populated
+    if (entry) {
+      setCol3Courses(entry.items);
+      setCol3Loading(false);
+    } else {
+      setCol3Loading(true);
+      setCol3Courses([]);
+      setCol4Preview(null);
+      setCol4Loading(false);
+      let result;
+      try {
+        result = await fetchLive();
+      } catch {
+        result = { items: [], firstCover: null };
+      }
+      coursesCache.current.set(key, result);
+      forceUpdate(); // show count badge now that cache is populated
+      if (!groupGate.current.isCurrent(groupToken)) return;
+      setCol3Courses(result.items);
+      setCol3Loading(false);
+      entry = result;
+    }
+
+    if (!col4Gate.current.isCurrent(col4Token)) return;
+    const { preview, coverCourse } = col4Default(entry);
+    if (coverCourse) {
+      await handleCourseHover(coverCourse);
+      return;
+    }
+    setCol4Preview(preview);
+    setCol4Loading(false);
   }
 
   /**
@@ -800,14 +816,24 @@ function DesktopMega({
    * an earlier hover after the snapshot has moved on.
    */
   async function handleCourseHover(course) {
+    const token = col4Gate.current.claim();
     const key = `course:${course.course_id}`;
     if (coverCache.current.has(key)) {
       setCol4Preview(composeCoursePreview(course, coverCache.current.get(key)));
+      setCol4Loading(false);
       return;
     }
     setCol4Loading(true);
-    const cover = await getCoursePreview(course.course_id);
-    coverCache.current.set(key, cover);
+    let cover = null;
+    try {
+      cover = await getCoursePreview(course.course_id);
+      coverCache.current.set(key, cover);
+    } catch {
+      // Not cached, so a later hover retries. The card still shows the row's
+      // name over the placeholder image.
+    }
+    // A newer hover owns Col 4 and its loading state now.
+    if (!col4Gate.current.isCurrent(token)) return;
     setCol4Preview(composeCoursePreview(course, cover));
     setCol4Loading(false);
   }
