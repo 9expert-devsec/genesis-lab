@@ -82,6 +82,40 @@ for (const [name, allowed] of Object.entries(ALLOWED)) {
   });
 }
 
+// ── THE ONE EXCEPTION, BY NAME: private → normal conversion ───────────────
+//
+// convertPrivateCourse is the only private action allowed to write to MSDB —
+// turning the course into an MSDB course is the whole point of it. It is NOT in
+// ALLOWED above (whose every entry must stay MSDB-free); it gets its own
+// allowlist, and the only MSDB writer it may call is msdbCreate. No update, no
+// delete: a conversion never changes or removes an existing MSDB course.
+const CONVERT_ALLOWED = [
+  'requireAdmin', 'getPrivateCourse', 'String', 'all', 'normaliseConvertChoices', 'convertInputRefusal',
+  'msdbIdSet', 'findMsdbCourseRow', 'findConversionRecord', 'findExtensionForConvert',
+  'convertLookupRefusal', 'runPrivateConversion', 'now', 'resolveCourseRefs', 'claimConversion',
+  'msdbCreate', 'readMsdbCourseStrict', 'markConversion', 'finishConversion', 'readBackConversion',
+  'renameCacheTargets', 'bustUpstream', 'isArray', 'revalidatePath', 'import', 'resetSearchCorpusCache',
+  'warn', 'recordAdminActionAfter', 'courseLabel', 'courseFields',
+];
+
+test('convertPrivateCourse — the ONE private action that writes MSDB — calls only its allowlist', () => {
+  const body = functionBody(ACTIONS, 'convertPrivateCourse');
+  const extra = [...calledNames(body)].filter((n) => !CONVERT_ALLOWED.includes(n));
+  assert.deepEqual(extra, [], 'convertPrivateCourse calls something not on its allowlist');
+  assert.match(body, /msdbCreate\('public-course', body\)/, 'CONTROL: it really does create in MSDB');
+  assert.doesNotMatch(body, /\b(msdbUpdate|msdbDelete)\s*\(/, 'a conversion never updates or deletes an MSDB course');
+  assert.ok(!Object.hasOwn(ALLOWED, 'convertPrivateCourse'), 'it must not be folded into the MSDB-free list');
+});
+
+test('the conversion plan and store import no upstream client — the MSDB call is the action\'s alone', () => {
+  for (const rel of ['src/lib/courses/privateConvertPlan.js', 'src/lib/courses/privateConvertStore.js']) {
+    const src = readSource(rel);
+    assert.doesNotMatch(src.withImports, /from '@\/lib\/api\//, `${rel}: no upstream client of any kind`);
+    assert.doesNotMatch(src.withImports, /import\('@\/lib\/api\//, rel);
+    assert.doesNotMatch(src.code, /\b(aiFetch|msdbCreate|msdbUpdate|msdbDelete|bustUpstream)\b/, rel);
+  }
+});
+
 test('the private store imports no upstream client at all', () => {
   assert.doesNotMatch(
     STORE.withImports,

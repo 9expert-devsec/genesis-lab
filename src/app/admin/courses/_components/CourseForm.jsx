@@ -44,6 +44,7 @@ import { withListQuery } from '@/lib/courses/adminListQuery';
 import { COURSE_SECTION_LABELS } from '@/lib/courseSectionNav';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import { PrivateCourseRenameDialog } from './PrivateCourseRenameDialog';
+import { PrivateCourseConvertDialog } from './PrivateCourseConvertDialog';
 import { courseLinkHref } from '@/lib/courses/courseLinkHref';
 
 /**
@@ -239,6 +240,7 @@ export function CourseForm({
   const [dirty, setDirty] = useState(false);
   // The PRIVATE course's "เปลี่ยนรหัส" dialog — see PrivateCourseRenameDialog.
   const [renameOpen, setRenameOpen] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
   // Stamp of the last fully-successful save. Shown in the header, and dropped
   // the moment the form is edited again so it can never describe stale state.
   const [savedAt, setSavedAt] = useState(null);
@@ -953,9 +955,10 @@ export function CourseForm({
           Section 1 — ข้อมูลหลัก
       ─────────────────────────────────────────────────────────── */}
       <Section title="1. ข้อมูลหลัก">
-        {/* ประเภทหลักสูตร — picks the STORE. Chosen on create only: converting
-            an existing course between the two is a later round, so on edit it
-            is shown read-only. `course_kind` is not a key shapePayload reads. */}
+        {/* ประเภทหลักสูตร — picks the STORE. Chosen on create only; on edit it
+            is shown read-only. A PRIVATE course can be turned into a normal one
+            (one direction only) through PrivateCourseConvertDialog →
+            convertPrivateCourse. `course_kind` is not a key shapePayload reads. */}
         <Field
           label="ประเภทหลักสูตร"
           hint={
@@ -984,9 +987,42 @@ export function CourseForm({
               ))}
             </div>
           ) : (
-            <p className="text-sm font-medium text-9e-navy dark:text-white">
-              {isPrivate ? 'Private Course' : 'หลักสูตรปกติ'}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-sm font-medium text-9e-navy dark:text-white">
+                {isPrivate ? 'Private Course' : 'หลักสูตรปกติ'}
+              </p>
+              {/* Disabled while dirty, like เปลี่ยนรหัส: the conversion reads the
+                  STORED course, so unsaved edits would silently not go with it,
+                  and the page load that follows would drop them. */}
+              {privateCourse && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setConvertOpen(true)}
+                    disabled={dirty}
+                    className="text-xs font-semibold text-9e-action hover:underline disabled:cursor-not-allowed disabled:text-[var(--text-muted)] disabled:no-underline"
+                  >
+                    เปลี่ยนเป็นหลักสูตรปกติ
+                  </button>
+                  {dirty && (
+                    <span className="text-xs text-[var(--text-muted)]">
+                      — บันทึกหรือยกเลิกการแก้ไขที่ค้างอยู่ก่อน จึงจะเปลี่ยนได้
+                    </span>
+                  )}
+                  {convertOpen && (
+                    <PrivateCourseConvertDialog
+                      open={convertOpen}
+                      course={initial}
+                      extension={extension}
+                      programs={programs}
+                      skills={skills}
+                      privateTaxonomy={privateTaxonomy}
+                      onClose={() => setConvertOpen(false)}
+                    />
+                  )}
+                </>
+              )}
+            </div>
           )}
         </Field>
 

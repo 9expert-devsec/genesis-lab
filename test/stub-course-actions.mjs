@@ -39,3 +39,6 @@ export async function deletePrivateCourse() {
 export async function renamePrivateCourse() {
   throw new Error('stub-course-actions: renamePrivateCourse must not be called in a render test');
 }
+export async function convertPrivateCourse() {
+  throw new Error('stub-course-actions: convertPrivateCourse must not be called in a render test');
+}
