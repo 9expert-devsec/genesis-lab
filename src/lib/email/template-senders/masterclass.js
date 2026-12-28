@@ -8,6 +8,7 @@ import { refNo as makeRefNo } from "@/lib/refNo";
 import { buildPrepModel } from "@/lib/email/buildPrepModel";
 import { recipientsFor } from "@/lib/email/staffOnlyRecipients";
 import { HONEYPOT_FLAG } from "@/lib/security/honeypot";
+import { formatBatchDays } from "@/lib/masterclass/batchDateLabel";
 
 // ── Helpers (copied inline from src/lib/masterclass/send-receipt.js) ──────────
 
@@ -42,18 +43,6 @@ function fmtDate(value) {
   });
 }
 
-function formatBatchDateShort(dateValue) {
-  if (!dateValue) return "";
-  const d = new Date(dateValue);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Bangkok",
-  });
-}
-
 // ── Paid receipt (Postmark Template) ──────────────────────────────────────────
 
 /**
@@ -81,7 +70,8 @@ export async function sendMasterclassPaidReceipt(doc) {
   const batchDoc = await MasterclassBatch.findById(doc.batch_id)
     .select("dates preparation_html")
     .lean();
-  const batchDateShort = formatBatchDateShort(batchDoc?.dates?.[0]?.date);
+  // Every training day, English: "23 - 24 Jan 2027".
+  const batchDateShort = formatBatchDays(batchDoc?.dates);
 
   const refNo = makeRefNo(doc._id);
   const methodLabel =
@@ -231,7 +221,8 @@ export async function sendMasterclassQuoteConfirmation(doc, referenceNumber) {
   const batchDoc = await MasterclassBatch.findById(doc.batch_id)
     .select("dates preparation_html")
     .lean();
-  const batchDateShort = formatBatchDateShort(batchDoc?.dates?.[0]?.date);
+  // Every training day, English: "23 - 24 Jan 2027".
+  const batchDateShort = formatBatchDays(batchDoc?.dates);
 
   const refNo = referenceNumber ?? makeRefNo(doc._id);
 

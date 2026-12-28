@@ -103,7 +103,9 @@ test('step 1 renders the PICK step and step 2 the form', () => {
   const { code } = readSource(WIZARD);
   const picks = code.indexOf('{currentStep === 1 && hydrated && (');
   const form = code.indexOf('{currentStep === 2 && hydrated && (');
-  const review = code.indexOf('{currentStep === 3 && formData && (');
+  // `formDataReady`: the review also needs a COMPLETE referral answer, so a
+  // draft saved before that question goes back to the form (referralSource).
+  const review = code.indexOf('{currentStep === 3 && formDataReady && (');
   assert.ok(picks > 0 && form > 0 && review > 0, 'a step branch is missing');
   assert.match(code.slice(picks, picks + 220), /<BundleStepPicks/);
   assert.match(code.slice(form, form + 220), /<BundleStepForm/);

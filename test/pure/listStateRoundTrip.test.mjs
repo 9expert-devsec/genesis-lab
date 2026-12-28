@@ -130,12 +130,13 @@ test('/admin/registrations: the public detail page forces source EMPTY, the in-h
 
 // ── /admin/masterclass/registrations ────────────────────────────────────────
 
-test('/admin/masterclass/registrations: status, q, course, batch, scope, page and ppp all survive', () => {
-  const list = '/admin/masterclass/registrations?status=paid&q=ann&range=month&courseId=c1&batchId=b2&licenseScope=per_attendee&page=4&ppp=25';
+test('/admin/masterclass/registrations: status, q, course, batch, scope, page, ppp and channel all survive', () => {
+  // `channel` (ช่องทางที่รู้จัก) joined with the marketing report's links.
+  const list = '/admin/masterclass/registrations?status=paid&q=ann&range=month&courseId=c1&batchId=b2&licenseScope=per_attendee&page=4&ppp=25&channel=google';
   const fromList = masterclassRegistrationListQuery(arrivingAt(list));
   const rowHref = withListQuery('/admin/masterclass/registrations/r1', fromList);
   assert.equal(withListQuery('/admin/masterclass/registrations', masterclassRegistrationListQuery(arrivingAt(rowHref))), list);
-  assert.deepEqual(MASTERCLASS_REGISTRATION_LIST_PARAMS, ['status', 'q', 'range', 'courseId', 'batchId', 'licenseScope', 'page', 'ppp']);
+  assert.deepEqual(MASTERCLASS_REGISTRATION_LIST_PARAMS, ['status', 'q', 'range', 'courseId', 'batchId', 'licenseScope', 'page', 'ppp', 'channel']);
 });
 
 // ── /admin/courses → rename ─────────────────────────────────────────────────

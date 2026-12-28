@@ -200,6 +200,11 @@ test('formerCodes is consulted by /search and resolveCourse, and nowhere else', 
     'src/lib/search/searchCorpus.js',
     'src/lib/search/matchSearch.js',
     'src/lib/resolveCourse.js',
+    // The PRIVATE course rename — writers, like course-rename.js above: the
+    // planner that appends the old code / refuses another course's, and the
+    // store that looks up who holds a former code before any write.
+    'src/lib/courses/privateRenamePlan.js',
+    'src/lib/courses/privateCourseRenameStore.js',
   ]);
   const readers = walkSources('src')
     .filter((f) => /formerCodes/.test(f.code))

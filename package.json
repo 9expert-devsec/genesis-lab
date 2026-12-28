@@ -70,6 +70,7 @@
     "cloudinary": "^2.5.1",
     "clsx": "^2.1.1",
     "embla-carousel-react": "^8.6.0",
+    "exceljs": "^4.4.0",
     "framer-motion": "^12.38.0",
     "isomorphic-dompurify": "^2.30.0",
     "lucide-react": "^0.454.0",

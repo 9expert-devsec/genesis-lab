@@ -25,6 +25,13 @@ import { dbConnect } from '@/lib/db/connect';
 import { CourseExtension } from '@/models/CourseExtension';
 import { detachedGenesisCodes } from '@/lib/courses/renameCoursePreview';
 import { RenamePreviewClient } from './_components/RenamePreviewClient';
+import Link from 'next/link';
+import { withListQuery } from '@/lib/courses/adminListQuery';
+import {
+  listPrivateCourseCodes,
+  findPrivateCourseIdentityInsensitive,
+} from '@/lib/courses/privateCourseCodes';
+import { privateRenameExplanation, privateEditPath } from '@/lib/courses/privateRenameNotice';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -64,11 +71,18 @@ export default async function CourseRenamePreviewPage({ searchParams }) {
   // includeHidden — the picker must offer every course the admin can manage,
   // for the same reason the management table does: a hidden course is exactly
   // the kind whose code nobody has looked at in a while.
-  const [res, extensionCodes] = await Promise.all([
+  const [res, extensionCodes, privateCodes, privateHit] = await Promise.all([
     listPublicCourses({ includeHidden: true }).catch(() => ({ items: [] })),
     dbConnect()
       .then(() => CourseExtension.distinct('courseId'))
       .catch(() => []),
+    // Private courses are genesis-only by design and are renamed from their own
+    // edit page, so their codes must never be offered below as "detached".
+    // A failed read falls back to [] here only because the preview and the
+    // action re-check against private_courses and refuse — this list is the
+    // picker, not the guard.
+    listPrivateCourseCodes().catch(() => []),
+    course ? findPrivateCourseIdentityInsensitive(course).catch(() => null) : null,
   ]);
   const upstreamCourses = (res.items ?? []).map((c) => ({
     course_id: c.course_id,
@@ -100,7 +114,10 @@ export default async function CourseRenamePreviewPage({ searchParams }) {
    * named ones reads as a rendering fault. The label is also part of the search
    * haystack, so typing "ค้าง" finds them.
    */
-  const detached = detachedGenesisCodes(extensionCodes, upstreamCourses.map((c) => c.course_id));
+  const detached = detachedGenesisCodes(
+    extensionCodes,
+    [...upstreamCourses.map((c) => c.course_id), ...privateCodes]
+  );
   const courses = [
     ...detached.map((code) => ({
       course_id: code,
@@ -123,7 +140,25 @@ export default async function CourseRenamePreviewPage({ searchParams }) {
         </p>
       </div>
 
-      <RenamePreviewClient courses={courses} course={course} listQuery={listQuery} />
+      {privateHit ? (
+        /* Opened with a PRIVATE course's code: no rename controls here — this
+           flow is MSDB-first and cannot rename it. Send the admin to the
+           course's own "เปลี่ยนรหัส" control instead. */
+        <div
+          role="note"
+          className="max-w-3xl rounded-9e-md border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          <p>{privateRenameExplanation(privateHit.course_id)}</p>
+          <Link
+            href={withListQuery(privateEditPath(privateHit._id), listQuery)}
+            className="mt-2 inline-block font-semibold text-9e-action hover:underline"
+          >
+            ไปหน้าแก้ไขหลักสูตร {privateHit.course_id}
+          </Link>
+        </div>
+      ) : (
+        <RenamePreviewClient courses={courses} course={course} listQuery={listQuery} />
+      )}
     </div>
   );
 }

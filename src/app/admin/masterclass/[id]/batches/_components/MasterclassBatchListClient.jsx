@@ -10,6 +10,7 @@ import {
   deleteMasterclassBatch,
 } from '@/lib/actions/masterclass';
 import { SimpleRichTextEditor } from '@/components/admin/SimpleRichTextEditor';
+import { batchDateText } from '@/lib/masterclass/batchDateLabel';
 
 const inputCls =
   'mt-1 w-full rounded-9e-md border border-[var(--surface-border)] bg-white px-3 py-2 text-sm text-9e-navy focus:outline-none focus:ring-1 focus:ring-9e-action dark:bg-[#0D1B2A] dark:text-white';
@@ -268,8 +269,8 @@ export function MasterclassBatchListClient({ course, batches }) {
                   {b.batch_label || `รุ่นที่ ${b.batch_no}`}
                 </td>
                 <td className="px-3 py-3 text-9e-navy dark:text-white">
-                  {b.dates?.[0]?.day_label ? (
-                    b.dates[0].day_label
+                  {batchDateText(b.dates) ? (
+                    batchDateText(b.dates)
                   ) : (
                     <span className="text-9e-slate-dp-50 dark:text-[#94a3b8]">—</span>
                   )}

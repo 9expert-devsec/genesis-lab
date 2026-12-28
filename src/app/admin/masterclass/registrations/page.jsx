@@ -8,6 +8,7 @@ import { masterclassRegistrationListQuery } from '@/lib/masterclass/registration
 import { pageClampTarget } from '@/lib/adminListQuery';
 import { redirect } from 'next/navigation';
 import { MasterclassRegistrationsClient } from './_components/MasterclassRegistrationsClient';
+import { normaliseReferralChannel } from '@/lib/registrations/referralChannelFilter';
 
 export const metadata = { title: 'Masterclass — ผู้ลงทะเบียน' };
 export const dynamic  = 'force-dynamic';
@@ -24,9 +25,11 @@ export default async function MasterclassRegistrationsPage({ searchParams }) {
   const batchId  = sp.batchId  ?? '';
   const licenseScope = ['all', 'per_attendee'].includes(sp.licenseScope) ? sp.licenseScope : '';
   const perPage = Math.min(100, Math.max(5, parseInt(sp.ppp ?? '', 10) || 20));
+  // ช่องทางที่รู้จัก, from the marketing report's links. Shown as a chip.
+  const channel = normaliseReferralChannel(sp.channel);
 
   const [data, counts, courseOptions] = await Promise.all([
-    listMasterclassRegistrations({ page, status, q, courseId, batchId, licenseScope, perPage }),
+    listMasterclassRegistrations({ page, status, q, courseId, batchId, licenseScope, perPage, channel }),
     getMasterclassRegStatusCounts({ range }),
     getMasterclassCourseOptions(),
   ]);
@@ -75,6 +78,7 @@ export default async function MasterclassRegistrationsPage({ searchParams }) {
         courseId={courseId}
         batchId={batchId}
         licenseScope={licenseScope}
+        channel={channel}
         counts={counts}
         courseOptions={courseOptions}
         listQuery={listQuery}

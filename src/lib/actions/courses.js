@@ -66,12 +66,28 @@ import { outlineFromFormValue } from '@/lib/courses/courseOutline';
 import { checkboxBool, courseTypeFlags } from '@/lib/courses/courseTypeFlags';
 import { courseIdConflict } from '@/lib/courses/courseIdAvailability';
 import { findCourseExtensionCodeInsensitive, deleteCourseExtension } from '@/lib/actions/course-extensions';
+import { checkAliasAvailable } from '@/lib/actions/course-extensions';
 import {
   findPrivateCourseCodeInsensitive,
   insertPrivateCourse,
   updatePrivateCourseDoc,
   removePrivateCourse,
+  getPrivateCourse,
 } from '@/lib/courses/privateCourseStore';
+import {
+  normaliseNewCode,
+  privateRenameRefusal,
+  planPrivateRename,
+  describeFailedRename,
+  derivedAlias,
+} from '@/lib/courses/privateRenamePlan';
+import {
+  findExtensionForRename,
+  findFormerCodeOwners,
+  countOutlineRows,
+  runPrivateRename,
+  readBackPrivateRename,
+} from '@/lib/courses/privateCourseRenameStore';
 import { privateTaxonomyFields, exactlyOneProgram } from '@/lib/courses/privateProgramRule';
 import { msdbCreate, msdbUpdate, msdbDelete } from '@/lib/api/msdb-write';
 import {
@@ -80,6 +96,22 @@ import {
 } from '@/lib/api/resolveIds';
 import { bustUpstream, courseTag, publicCourseTag, UPSTREAM_TAGS } from '@/lib/api/bustUpstream';
 import { derivedCoursePath } from '@/lib/courses/renameCacheFanout';
+// Private → normal conversion (convertPrivateCourse, at the foot of this file).
+import { renameCacheTargets } from '@/lib/courses/renameCacheFanout';
+import {
+  normaliseConvertChoices,
+  convertInputRefusal,
+  convertLookupRefusal,
+  runPrivateConversion,
+} from '@/lib/courses/privateConvertPlan';
+import {
+  findConversionRecord,
+  findExtensionForConvert,
+  claimConversion,
+  markConversion,
+  finishConversion,
+  readBackConversion,
+} from '@/lib/courses/privateConvertStore';
 
 const ADMIN_PATH = '/admin/courses';
 
@@ -727,4 +759,258 @@ export async function deletePrivateCourse(id) {
   } catch (err) {
     return { ok: false, error: err?.message ?? 'ลบ Private Course ไม่สำเร็จ' };
   }
+}
+
+/**
+ * Change a PRIVATE course's code, moving every genesis row keyed by it.
+ *
+ * Separate from renameCourseCode on purpose: that flow is MSDB-first and
+ * addressed by an upstream anchor a private course never has. NOTHING here
+ * writes to MSDB — the only upstream contact is the uncached READ inside
+ * courseIdRefusal (is the new code free in MSDB?) and checkAliasAvailable's
+ * cached list read (does the new derived path shadow an MSDB course?).
+ *
+ * Addressed by the private_courses `_id`; the OLD code is read from the stored
+ * document, never from the client. Every refusal happens before any write, and
+ * a failed lookup is a refusal. The three writes run in one transaction
+ * (lib/courses/privateCourseRenameStore); on failure the data is re-read and the
+ * admin is told exactly where it stands. Decisions: lib/courses/privateRenamePlan.
+ */
+export async function renamePrivateCourse({ id, newCode } = {}) {
+  const session = await requireAdmin('courses');
+  if (!id) return { ok: false, error: 'Missing course id' };
+
+  let stored;
+  try {
+    stored = await getPrivateCourse(id);
+  } catch (err) {
+    return { ok: false, error: `อ่าน Private Course ไม่สำเร็จ (${err?.message ?? 'read failed'})` };
+  }
+  if (!stored) return { ok: false, error: 'ไม่พบ Private Course นี้' };
+  const from = String(stored.course_id ?? '');
+
+  const typed = normaliseNewCode({ from, newCode });
+  if (!typed.ok) return typed;
+  const { to } = typed;
+
+  let extension;
+  let refusal;
+  try {
+    const [codeRefusal, formerCodeOwners, aliasRefusal, newOutlineCount, ext] = await Promise.all([
+      courseIdRefusal({ course_id: to }),
+      findFormerCodeOwners(to),
+      checkAliasAvailable(derivedAlias(to), from),
+      countOutlineRows(to),
+      findExtensionForRename(from),
+    ]);
+    extension = ext;
+    refusal = privateRenameRefusal({ from, to, codeRefusal, formerCodeOwners, aliasRefusal, newOutlineCount });
+  } catch (err) {
+    return {
+      ok: false,
+      field: 'newCode',
+      error:
+        'ตรวจสอบรหัสใหม่ไม่สำเร็จ จึงยังไม่ได้เปลี่ยนรหัส — '
+        + `กรุณาลองใหม่อีกครั้ง (${err?.message ?? 'lookup failed'})`,
+    };
+  }
+  if (refusal) return refusal;
+
+  const plan = planPrivateRename({ privateId: stored._id, from, to, extension });
+  const result = await runPrivateRename(plan);
+
+  if (!result.ok) {
+    const readBack = await readBackPrivateRename({ id, from, to });
+    const where = describeFailedRename({ from, to, readBack });
+    return {
+      ok: false,
+      error: `เปลี่ยนรหัสไม่สำเร็จ (${result.error}) — ${where.message}`,
+      state: result.unknownCommit && where.state === 'unchanged' ? 'unknown' : where.state,
+      step: result.step,
+    };
+  }
+
+  // ── Success only from here. ───────────────────────────────────────────
+  revalidatePath(ADMIN_PATH);
+  revalidatePath(`${ADMIN_PATH}/private/${id}/edit`);
+  revalidatePath(derivedCoursePath(from));
+  revalidatePath(derivedCoursePath(to));
+  if (extension?.urlAlias) revalidatePath(extension.urlAlias);
+
+  recordAdminActionAfter({
+    menu:        'courses',
+    action:      'rename',
+    // The private actions' own pair and recordId (the private_courses _id),
+    // so every audit row for one private course lines up; codes are in meta.
+    entity:      'course',
+    recordId:    String(id),
+    recordLabel: `เปลี่ยนรหัส Private Course ${from} → ${to}`,
+    before:      { code: from },
+    after:       { code: to },
+    meta:        { ...PRIVATE_META, from, to, counts: result.counts },
+    actor:       { id: session.user?.id, name: session.user?.name },
+  });
+
+  const notes = [];
+  if (!extension) {
+    notes.push(
+      `หลักสูตรนี้ไม่มีข้อมูล SEO/แกลเลอรี จึงไม่มีที่บันทึกที่อยู่เดิม — ลิงก์ ${derivedCoursePath(from)} จะใช้ไม่ได้อีกต่อไป`
+    );
+  }
+  return { ok: true, from, to, counts: result.counts, notes };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// PRIVATE → NORMAL. The ONE private action allowed to write to MSDB, and only
+// with msdbCreate (test/fs/privateCourseNoMsdb names it). Decisions and the
+// order of the writes: lib/courses/privateConvertPlan. Mongo half:
+// lib/courses/privateConvertStore. The full copy of the private document is
+// kept in `private_course_conversions` (models/PrivateCourseConversion).
+// ════════════════════════════════════════════════════════════════════════════
+
+/** MSDB ids under `path` ('/programs' | '/skills'), read UNCACHED. Throws when it cannot answer. */
+async function msdbIdSet(path) {
+  const raw = await aiFetch(path, { revalidate: 0 });
+  return new Set((unwrap(raw).items ?? []).map((x) => String(x?._id ?? '')).filter(Boolean));
+}
+
+/**
+ * The full MSDB row whose code matches IGNORING CASE, read UNCACHED — the same
+ * list scan findCourseCodeInsensitive makes, returning the row instead of the
+ * code. Throws when it cannot answer: a failed lookup is never "not there".
+ */
+async function findMsdbCourseRow(code) {
+  const lower = String(code ?? '').trim().toLowerCase();
+  if (!lower) return null;
+  const raw = await aiFetch('/public-course', { revalidate: 0 });
+  return (unwrap(raw).items ?? []).find((c) => String(c?.course_id ?? '').toLowerCase() === lower) ?? null;
+}
+
+/** One MSDB row by `_id`, UNCACHED, filtered on `course` (see readCourseUncached). Throws on failure. */
+async function readMsdbCourseStrict(id) {
+  const raw = await aiFetch('/public-course', { params: { course: id }, revalidate: 0 });
+  return unwrap(raw).items?.[0] ?? null;
+}
+
+/**
+ * Turn a PRIVATE course into a normal Public and/or In-house course.
+ *
+ * Input is the private `_id` and the admin's choices — the type flags, the
+ * MSDB program and skills, and show/hide afterwards. Everything else comes from
+ * the STORED document, never from the client. On success the private document
+ * is gone, MSDB has the course, and the extension row (alias, SEO, gallery,
+ * rich bodies) is anchored to it untouched apart from upstreamId/isPublished.
+ */
+export async function convertPrivateCourse({ id, isPublic, isInhouse, program, skills, publish } = {}) {
+  const session = await requireAdmin('courses');
+  if (!id) return { ok: false, error: 'Missing course id' };
+
+  let stored;
+  try {
+    stored = await getPrivateCourse(id);
+  } catch (err) {
+    return { ok: false, error: `อ่าน Private Course ไม่สำเร็จ (${err?.message ?? 'read failed'})` };
+  }
+  if (!stored) return { ok: false, error: 'ไม่พบ Private Course นี้' };
+  const code = String(stored.course_id ?? '');
+
+  const choices = normaliseConvertChoices({ isPublic, isInhouse, program, skills, publish });
+  const inputRefusal = convertInputRefusal(choices);
+  if (inputRefusal) return inputRefusal;
+
+  let lookups;
+  try {
+    const [programIds, skillIds, msdbHit, record, extension] = await Promise.all([
+      msdbIdSet('/programs'),
+      msdbIdSet('/skills'),
+      findMsdbCourseRow(code),
+      findConversionRecord(stored._id),
+      findExtensionForConvert(code),
+    ]);
+    lookups = { programIds, skillIds, msdbHit, record, extension };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        'ตรวจสอบข้อมูลกับ MSDB ไม่สำเร็จ จึงยังไม่ได้เปลี่ยน — '
+        + `กรุณาลองใหม่อีกครั้ง (${err?.message ?? 'lookup failed'})`,
+    };
+  }
+  const lookupRefusal = convertLookupRefusal({ choices, ...lookups });
+  if (lookupRefusal) return lookupRefusal;
+
+  const actor = { id: session.user?.id, name: session.user?.name };
+  const { msdbHit, record, extension } = lookups;
+  const result = await runPrivateConversion(
+    { stored, choices, msdbHit, record, extension },
+    {
+      now: () => Date.now(),
+      prepare: (payload) => resolveCourseRefs(payload),
+      claim: (prev, doc) => claimConversion(stored._id, prev, { ...doc, actor }),
+      create: (body) => msdbCreate('public-course', body),
+      readByCode: (c) => findMsdbCourseRow(c),
+      readById: (msdbId) => readMsdbCourseStrict(msdbId),
+      mark: (fields) => markConversion(stored._id, fields),
+      finish: (plan) => finishConversion(plan),
+      readBackFinish: () => readBackConversion(stored._id),
+    }
+  );
+  if (!result.ok) return result;
+
+  // ── Success only from here. ───────────────────────────────────────────
+  const { msdbId } = result;
+  const fanout = renameCacheTargets({ oldCode: code, newCode: code, upstreamId: msdbId, alias: extension?.urlAlias });
+  bustUpstream(...fanout.tags);
+  for (const p of [
+    ...fanout.paths,
+    ...(Array.isArray(extension?.formerAliases) ? extension.formerAliases : []),
+    '/sitemap.xml',
+    `${ADMIN_PATH}/private/${id}/edit`,
+    `${ADMIN_PATH}/${msdbId}/edit`,
+  ]) {
+    if (p) revalidatePath(p);
+  }
+  try {
+    // /search keeps its own in-process corpus; drop it on this instance
+    // (lib/schedule/scheduleRoundCacheRefresh does the same).
+    const { resetSearchCorpusCache } = await import('@/lib/search/searchCorpus');
+    resetSearchCorpusCache();
+  } catch (err) {
+    console.warn('[courses] search corpus reset failed:', err?.message ?? err);
+  }
+
+  recordAdminActionAfter({
+    menu:        'courses',
+    action:      'convert',
+    entity:      'course',
+    // The NEW MSDB _id, so this row starts the normal course's own trail; the
+    // private _id is in meta, which lines it up with the private history.
+    recordId:    String(msdbId),
+    recordLabel: `เปลี่ยน Private Course เป็นหลักสูตรปกติ — ${courseLabel(code, stored.course_name)}`,
+    before:      courseFields(stored),
+    after:       courseFields(result.payload),
+    meta: {
+      from: 'private',
+      to: 'normal',
+      privateId: String(id),
+      msdbId: String(msdbId),
+      published: choices.publish,
+      resumed: result.resumed,
+      createdExtension: result.createdExtension,
+      archive: 'private_course_conversions',
+    },
+    actor,
+  });
+
+  // The FIRST COURSE-VERSION ENTRY is committed by the dialog, after this
+  // returns — exactly where a new normal course gets it (CourseForm, after both
+  // writes), and with the same ABSENT pre-image. test/fs/courseVersionWiring
+  // pins that no save action writes a version itself.
+
+  return {
+    ok: true,
+    msdbId: String(msdbId),
+    editPath: `${ADMIN_PATH}/${msdbId}/edit`,
+    resumed: result.resumed,
+  };
 }

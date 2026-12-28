@@ -18,6 +18,7 @@ import { formatBillingAddress } from '@/lib/address/formatBillingAddress';
 // whatever the browser sent; see src/lib/attribution/attribution.js.
 import { attributionField } from '@/lib/attribution/attribution';
 import { requestMetaField } from '@/lib/registration/requestMeta';
+import { referralSourceField } from '@/lib/registration/referralSource';
 
 /**
  * Build the merged attendees array (coordinator-as-attendee folded in).
@@ -116,6 +117,9 @@ export function baseRegistration({ data, attendees, ipAddress = null }) {
     requestInvoice: Boolean(data.requestInvoice),
     invoice: data.invoice ?? null,
     notes: data.notes || undefined,
+    // รู้จัก 9Expert จากช่องทางใด — cleaned keys, or NO key for no answer.
+    // Here, so the quote route and the charge route store it the same way.
+    ...referralSourceField(data.referralSource),
     status: 'pending',
     source: 'web',
     ipAddress,

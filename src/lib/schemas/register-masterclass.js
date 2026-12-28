@@ -32,6 +32,9 @@ export const MASTERCLASS_REGISTER_KEYS = Object.freeze([
   'request_invoice',
   'invoice',
   'notes',
+  // รู้จัก 9Expert จากช่องทางใด. The ONE key the route does check: a present but
+  // invalid answer is refused there, a missing one is accepted (old tabs).
+  'referralSource',
   'method',
   'consent',
   'attribution',

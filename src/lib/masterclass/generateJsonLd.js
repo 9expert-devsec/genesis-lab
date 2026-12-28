@@ -120,8 +120,15 @@ export function generateMasterclassJsonLd(course, instructors, faqs, siteUrl) {
       };
 
       if (dates.length) {
-        instance.startDate = toThaiIso(dates[0]?.date, course.time_start);
-        instance.endDate = toThaiIso(dates[dates.length - 1]?.date, course.time_end);
+        // Earliest and latest day even when `dates` was saved unsorted. With
+        // no usable date, the original first/last entries (unchanged output).
+        const ordered = dates
+          .filter((entry) => entry?.date && !Number.isNaN(new Date(entry.date).getTime()))
+          .sort((a, b) => new Date(a.date) - new Date(b.date));
+        const first = ordered.length ? ordered[0] : dates[0];
+        const last = ordered.length ? ordered[ordered.length - 1] : dates[dates.length - 1];
+        instance.startDate = toThaiIso(first?.date, course.time_start);
+        instance.endDate = toThaiIso(last?.date, course.time_end);
       }
 
       instance.location = {

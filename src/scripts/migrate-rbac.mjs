@@ -54,6 +54,8 @@ const ALL_PAGE_KEYS = [
   'consent_stats',
   // Article view counters — mirrored for the parity guard; seeded to nobody (PAGE_SET).
   'article_views',
+  // Marketing referral-source report — mirrored for the parity guard; seeded to nobody.
+  'referral_sources',
   // AI Chat — see the PAGE_SET note; mirrored so the registry parity guard
   // (test/fs/rbacRegistryMirror) holds, NOT so any seeded role receives them.
   'chat_stats', 'chat_transcripts',
@@ -105,6 +107,8 @@ const PAGE_SET = {
   consent_stats: 'SUPER',
   // Same decision as consent_stats: granted in /admin/roles, not by this script.
   article_views: 'SUPER',
+  // Marketing report — same decision again: granted in /admin/roles only.
+  referral_sources: 'SUPER',
   // AI Chat — GRANTED TO NOBODY BY THIS SCRIPT. 'SUPER' keeps both keys out
   // of every membership set, and ADMIN_EXCLUDED (below) keeps them out of the
   // widened `admin` role too. Superadmin bypasses page checks and needs no
@@ -186,7 +190,7 @@ function assertRegistryCoverage() {
 // intentional admin cap — and the two AI Chat keys, which no seeded role
 // receives (see PAGE_SET). Without this line the `admin` filter below would
 // hand the transcripts to every admin on the next seed run.
-const ADMIN_EXCLUDED = new Set(['accounts', 'roles', 'chat_stats', 'chat_transcripts', 'consent_stats', 'article_views']);
+const ADMIN_EXCLUDED = new Set(['accounts', 'roles', 'chat_stats', 'chat_transcripts', 'consent_stats', 'article_views', 'referral_sources']);
 function buildSeedRoles() {
   return [
     {

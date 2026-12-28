@@ -13,6 +13,7 @@ import { roundFieldsFor } from '@/lib/registrations/roundSelection';
 import { buildConsentRecord } from '@/lib/registration/build-public';
 import { attributionField } from '@/lib/attribution/attribution';
 import { requestMetaField } from '@/lib/registration/requestMeta';
+import { referralSourceField } from '@/lib/registration/referralSource';
 
 /**
  * ONE BUNDLE REQUEST → N LEG PAYLOADS. Pure.
@@ -120,6 +121,8 @@ export function buildBundleLegs({ items, resolved, todayKey, data, attendees, bu
       requestInvoice: Boolean(data.requestInvoice),
       invoice: data.invoice ?? null,
       notes: data.notes || undefined,
+      // The request's ONE answer, on every leg — the same spread baseRegistration uses.
+      ...referralSourceField(data.referralSource),
       consent: buildConsentRecord(data.consent, ipAddress),
       // Spelled out rather than left to the Mongoose defaults, so a leg and an
       // ordinary quote registration are the same document to a reader of this

@@ -12,6 +12,11 @@ import {
   formatThaiPhone,
   THAI_PHONE_ERROR_MESSAGE,
 } from '@/lib/registration/thaiPhone';
+// ADDED beside the statements above — the standing rule in this repo.
+// "รู้จัก 9Expert จากช่องทางใด": optional HERE (the server accepts a missing
+// answer), required by the form. See lib/schemas/referralSource.js.
+import { referralSourceSchema } from '@/lib/schemas/referralSource';
+import { emptyReferralSource } from '@/lib/registration/referralSource';
 
 /**
  * Validation schema for /registration/public form submissions.
@@ -250,6 +255,7 @@ export const publicRegistrationSchema = z
 
     // Meta
     notes: z.string().trim().max(CUSTOMER_NOTE_MAX_LENGTH, CUSTOMER_NOTE_TOO_LONG_MESSAGE).optional().or(z.literal('')),
+    referralSource: referralSourceSchema,
 
     // ── Online payment (Omise) — optional; absent = legacy quote flow
     paymentMethod: z.enum(['quote', 'credit_card', 'promptpay']).optional(),
@@ -355,6 +361,7 @@ export const publicRegistrationDefaults = {
   requestInvoice: false,
   invoice:        null,
   notes: '',
+  referralSource: emptyReferralSource(),
   paymentMethod: undefined,
   omiseToken: undefined,
   consent: null,

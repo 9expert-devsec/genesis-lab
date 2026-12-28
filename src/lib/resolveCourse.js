@@ -232,8 +232,10 @@ export async function resolveCourse(
     if (!courseId) return null;
 
     // Private first — see `fetchPrivateCourse` above. Its extension is keyed
-    // by the same code (a private course is never renamed), and the publish
-    // gate is the same one the MSDB branch below applies.
+    // by the same code: renamePrivateCourse moves both together, and records
+    // the OLD derived path in formerAliases, so an old /<code>-training-course
+    // misses here and is caught by path 1b above instead. The publish gate is
+    // the same one the MSDB branch below applies.
     const privateCourse = await fetchPrivateCourse(courseId).catch(() => null);
     if (privateCourse) {
       const privateExt = await fetchExtension(privateCourse.course_id).catch(() => null);

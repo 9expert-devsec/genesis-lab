@@ -40,6 +40,8 @@ import { storedValuesForFilter } from '@/lib/registrations/statuses';
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo.
 import { searchTermPattern } from '@/lib/searchTerm';
+// The ช่องทางที่รู้จัก filter (marketing report links). Pure, like the two above.
+import { referralChannelClause } from '@/lib/registrations/referralChannelFilter';
 
 /** The ranges the UI offers. `all` is the absence of a date clause. */
 export const RANGE_VALUES = ['all', 'today', 'week', 'month'];
@@ -371,7 +373,7 @@ function searchClauses(source, term, courseCodes = []) {
  * it in would make the guard demand it of callers that already have it by
  * another route.
  */
-export const SCOPE_PARAMS = Object.freeze(['q', 'range', 'from', 'to', 'course', 'legacy']);
+export const SCOPE_PARAMS = Object.freeze(['q', 'range', 'from', 'to', 'course', 'legacy', 'channel']);
 /**
  * `courseCodes` is NOT a SCOPE_PARAM, and the distinction is worth one line.
  *
@@ -387,7 +389,7 @@ export const SCOPE_PARAMS = Object.freeze(['q', 'range', 'from', 'to', 'course',
  */
 export function buildRegistrationScope({
   q = '', source = 'public', range = 'all', from = '', to = '', course = '',
-  legacy = '', courseCodes = [], now,
+  legacy = '', channel = '', courseCodes = [], now,
 } = {}) {
   const scope = {};
 
@@ -409,6 +411,13 @@ export function buildRegistrationScope({
    * would replace the search's.
    */
   Object.assign(scope, legacyClause(legacy));
+
+  /**
+   * ช่องทางที่รู้จัก — `referralSource.channel`, a key no other clause here
+   * produces, so it is assigned flat for the same reason `legacy` is. Unknown
+   * values add nothing (lib/registrations/referralChannelFilter).
+   */
+  Object.assign(scope, referralChannelClause(channel));
 
   return scope;
 }
@@ -437,6 +446,7 @@ export function buildRegistrationFilter({
   to = '',
   course = '',
   legacy = '',
+  channel = '',
   courseCodes = [],
   now,
 } = {}) {
@@ -487,7 +497,7 @@ export function buildRegistrationFilter({
    * and an object literal cannot hold two `$or` keys anyway. `$and` composes
    * them, each keeping its own internal `$or`. That is done in the scope.
    */
-  Object.assign(filter, buildRegistrationScope({ q, source, range, from, to, course, legacy, courseCodes, now }));
+  Object.assign(filter, buildRegistrationScope({ q, source, range, from, to, course, legacy, channel, courseCodes, now }));
 
   return filter;
 }

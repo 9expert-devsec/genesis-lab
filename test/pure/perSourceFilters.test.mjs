@@ -75,10 +75,11 @@ test('a bare /admin/registrations leaves BOTH sides unfiltered', () => {
   for (const source of SOURCE_VALUES) {
     // `legacy: ''` is "both kinds" — an imported row and a born-here row are
     // both shown when nobody has asked. It joined PER_SOURCE_PARAMS with the
-    // Drupal import; the two real values are 'only' and 'exclude'.
+    // Drupal import; the two real values are 'only' and 'exclude'. `channel: ''`
+    // (ช่องทางที่รู้จัก, from the marketing report's links) is "every channel".
     assert.deepEqual(readSourceFilters({}, source), {
       status: 'all', q: '', range: 'all', from: '', to: '', course: '', page: '1',
-      legacy: '',
+      legacy: '', channel: '',
     });
   }
 });

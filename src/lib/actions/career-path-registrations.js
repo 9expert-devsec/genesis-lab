@@ -25,6 +25,8 @@ import { formatRoundDays } from '@/lib/schedule/roundDateLabel';
 import { siteTodayKey } from '@/lib/articlePublishTime';
 import { isTransfer, resolveSubmittedPicks } from '@/lib/career-paths/prerequisiteOrder';
 import { careerPathCreatePayload } from '@/lib/registration/careerPathPayload';
+import { checkSubmittedReferralSource } from '@/lib/registration/referralSource';
+import { referralChannelClause } from '@/lib/registrations/referralChannelFilter';
 import { headers } from 'next/headers';
 import { requestMetaFor } from '@/lib/registration/requestMeta';
 import { registrationLimits } from '@/lib/security/rateLimitStore';
@@ -96,6 +98,10 @@ export async function createCareerPathRegistration(data) {
   // its own existing generic 'ส่งข้อมูลไม่สำเร็จ' — a customer sees nothing new.
   const limit = await registrationLimits({ route: 'career_path', headers: await headers(), email: data?.contactEmail });
   if (!limit.allowed) return { ok: false };
+  // รู้จัก 9Expert จากช่องทางใด: present-but-invalid is refused; MISSING is
+  // accepted (a tab opened before the question existed) and stored as absent.
+  const referral = checkSubmittedReferralSource(data?.referralSource);
+  if (!referral.ok) return { ok: false, error: Object.values(referral.errors)[0] };
   await dbConnect();
   const resolved = await refusePicks(data);
   if (resolved.error) return { ok: false, error: resolved.error };
@@ -153,6 +159,8 @@ export async function getCareerPathRegistrations({
   search = '',
   careerSlug = '',
   status = '',
+  // ช่องทางที่รู้จัก — a channel key or 'any'; anything else filters nothing.
+  channel = '',
 } = {}) {
   // FIRST statement: every export of a 'use server' module is a public POST
   // endpoint, and this one returns applicant PII. Same key as the writes below.
@@ -172,6 +180,7 @@ export async function getCareerPathRegistrations({
   }
   if (careerSlug) filter.careerSlug = String(careerSlug);
   if (status)     filter.status     = String(status);
+  Object.assign(filter, referralChannelClause(channel));
 
   const skip  = (Math.max(1, page) - 1) * limit;
   const [total, items] = await Promise.all([

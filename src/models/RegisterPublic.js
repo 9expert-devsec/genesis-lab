@@ -3,6 +3,7 @@ import { InternalNoteSchema } from './internalNoteSchema';
 import { LegacyImportSchema } from './legacyImportSchema';
 import { AttributionSchema } from './attributionSchema';
 import { RequestMetaSchema } from './requestMetaSchema';
+import { ReferralSourceSchema } from './referralSourceSchema';
 
 /**
  * Sub-schema for a single attendee (person actually attending).
@@ -610,6 +611,10 @@ const RegisterPublicSchema = new mongoose.Schema(
      * move again the next time a longer note turns up.
      */
     notes:  { type: String, trim: true, maxlength: 2000 },
+    // รู้จัก 9Expert จากช่องทางใด — the customer's answer, keys only. NOT
+    // `attribution` (ที่มา) and NOT `source`. Absent on older registrations;
+    // every bundle leg carries the request's one answer. See referralSourceSchema.js.
+    referralSource: { type: ReferralSourceSchema, default: undefined },
 
     /**
      * ── INTERNAL NOTES. APPEND-ONLY. NEVER SHOWN TO THE CUSTOMER. ───────────

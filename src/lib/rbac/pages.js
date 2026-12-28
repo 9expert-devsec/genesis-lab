@@ -119,6 +119,16 @@ export const ADMIN_PAGES = [
     ],
   },
   {
+    // "รู้จัก 9Expert จากช่องทางใด" across every registration form — counts
+    // only, read-only, nothing that identifies a customer. Seeded to nobody,
+    // like article_views: who sees it is decided in /admin/roles. Mirrored in
+    // AdminSidebar's NAV_GROUPS, directly after การลงทะเบียน.
+    group: 'Marketing',
+    pages: [
+      { key: 'referral_sources', label: 'ช่องทางที่รู้จัก 9Expert', href: '/admin/marketing/referral-sources', match: 'prefix' },
+    ],
+  },
+  {
     group: 'หลักสูตร & ตาราง',
     pages: [
       { key: 'courses',      label: 'หลักสูตร',         href: '/admin/courses',      match: 'prefix' },
