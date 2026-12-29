@@ -32,6 +32,9 @@ import {
   normaliseHost,
   normalisePath,
 } from '@/lib/redirects/redirectRules';
+// ADDED beside the statement above rather than folded into it — the standing
+// rule in this repo.
+import { sourceVariants } from '@/lib/redirects/redirectRules';
 
 /**
  * Is this path worth a row at all?
@@ -119,6 +122,48 @@ export async function recordNotFound({ host, path }, deps = {}) {
 }
 
 /**
+ * The LOOKUP half alone: a matching active rule, or null. Records nothing and
+ * never throws — a table that cannot be read is null, i.e. "render the 404".
+ *
+ * Split out for the ISR detail routes (lib/redirects/staticRedirect), which
+ * record their misses through recordStaticNotFound and must not get a second
+ * row from here.
+ *
+ * The source is asked for in every stored spelling (readable Thai, encoded),
+ * because rows of both exist; matchRedirect then decides on one key.
+ *
+ * @param {object} [deps] test seam ONLY — production passes nothing.
+ */
+export async function findRedirect({ host, path }, deps = {}) {
+  const {
+    RedirectRule: Rules = RedirectRule,
+    connect = dbConnect,
+    warn = (...args) => console.warn(...args),
+  } = deps;
+
+  const h = normaliseHost(host);
+  const p = normalisePath(path);
+
+  let rules = [];
+  if (h && p) {
+    try {
+      await connect();
+      rules = await Rules.find({ host: h, source: { $in: sourceVariants(p) }, isActive: true })
+        .select('host source destination permanent isActive')
+        .limit(5)
+        .lean();
+    } catch (err) {
+      // A 404 is the honest answer when the table cannot be read. Redirecting
+      // on a guess would be worse.
+      warn('[redirects] rule lookup failed:', err?.message ?? err);
+      rules = [];
+    }
+  }
+
+  return matchRedirect({ host: h, path: p, rules });
+}
+
+/**
  * The whole boundary decision.
  *
  * @returns {Promise<{destination: string, permanent: boolean} | null>}
@@ -134,33 +179,14 @@ export async function recordNotFound({ host, path }, deps = {}) {
  */
 export async function resolveNotFound({ host, path }, deps = {}) {
   const {
-    RedirectRule: Rules = RedirectRule,
-    connect = dbConnect,
     record = recordNotFound,
     schedule = after,
-    warn = (...args) => console.warn(...args),
   } = deps;
 
   const h = normaliseHost(host);
   const p = normalisePath(path);
 
-  let rules = [];
-  if (h && p) {
-    try {
-      await connect();
-      rules = await Rules.find({ host: h, source: p, isActive: true })
-        .select('host source destination permanent isActive')
-        .limit(5)
-        .lean();
-    } catch (err) {
-      // A 404 is the honest answer when the table cannot be read. Redirecting
-      // on a guess would be worse.
-      warn('[redirects] rule lookup failed:', err?.message ?? err);
-      rules = [];
-    }
-  }
-
-  const hit = matchRedirect({ host: h, path: p, rules });
+  const hit = await findRedirect({ host: h, path: p }, deps);
   if (hit) return hit;
 
   /**

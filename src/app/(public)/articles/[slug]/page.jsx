@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 import {
   getArticleBySlug,
   getArticleSlugCaseInsensitive,
@@ -17,7 +17,9 @@ import { sanitizeRichHtml } from '@/lib/sanitizeRichHtml';
 // rule in this repo. The catch-all's boundary reads headers() and would make
 // this route per-request; this one records the 404 with the canonical host,
 // after the response, and only when a render actually happens (a MISS).
-import { recordStaticNotFound } from '@/lib/redirects/recordStaticNotFound';
+// The Redirect Panel rule (if any) comes before the 404, with the same
+// canonical host; the miss is still recorded by recordStaticNotFound inside.
+import { staticNotFoundOrRedirect } from '@/lib/redirects/staticRedirect';
 import { siteConfig } from '@/config/site';
 import { OG_DEFAULT_IMAGE } from '@/lib/seo/ogImage';
 import { buildArticleBreadcrumbJsonLd } from '@/lib/articles/articleBreadcrumbJsonLd';
@@ -123,10 +125,10 @@ export default async function ArticleDetailPage({ params }) {
     // several case-insensitive matches fall through to the 404 below.
     const storedSlug = await getArticleSlugCaseInsensitive(slug);
     if (storedSlug) permanentRedirect(`/articles/${encodeURIComponent(storedSlug)}`);
+    // Then a Redirect Panel rule; otherwise the miss is recorded and 404s.
     // The raw (still percent-encoded) slug, so the row normalises the same
-    // way the catch-all's pathFromSlug rows do.
-    recordStaticNotFound(`/articles/${rawSlug}`);
-    notFound();
+    // way the catch-all's pathFromSlug rows do. Never returns.
+    await staticNotFoundOrRedirect(`/articles/${rawSlug}`);
   }
 
   // Related articles: prefer explicit relations the admin set on the

@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import { siteConfig } from '@/config/site';
 import { getMasterclassBySlug, getInstructorsByIds } from '@/lib/masterclass/getMasterclass';
 import { getLocalFaqsForCourse } from '@/lib/local-faqs/getLocalFaqs';
@@ -9,8 +8,9 @@ import { OG_DEFAULT_IMAGE, pageOpenGraph, resolveCourseOgImage, toAbsoluteUrl } 
 import { MasterclassDetailClient } from './_components/MasterclassDetailClient';
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo. See /articles/[slug] for why the catch-all's boundary
-// cannot be used on an ISR route.
-import { recordStaticNotFound } from '@/lib/redirects/recordStaticNotFound';
+// cannot be used on an ISR route: this one looks up a Redirect Panel rule with
+// the canonical host, and otherwise records the miss and 404s.
+import { staticNotFoundOrRedirect } from '@/lib/redirects/staticRedirect';
 
 // ISR, not force-dynamic — and the declaration below is what makes the
 // revalidate real: a [param] segment with no generateStaticParams is left out
@@ -140,8 +140,8 @@ export default async function MasterclassDetailPage({ params }) {
   const { slug } = await params;
   const course = await getMasterclassBySlug(slug);
   if (!course) {
-    recordStaticNotFound(`/masterclass/${slug}`);
-    notFound();
+    // A Redirect Panel rule, or record the miss and 404. Never returns.
+    await staticNotFoundOrRedirect(`/masterclass/${slug}`);
   }
   const [faqs, instructors] = await Promise.all([
     getLocalFaqsForCourse('masterclass', String(course._id)),

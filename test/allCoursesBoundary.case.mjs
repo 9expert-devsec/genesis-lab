@@ -54,7 +54,12 @@ const query = (value) => ({
   sort() { return this; },
   lean: async () => value,
 });
-const fieldsMatch = (row, filter) => Object.entries(filter).every(([k, v]) => row[k] === v);
+// `$in` is the one operator understood, because the rule lookup asks for a
+// source in every stored spelling (readable Thai, encoded). Any other object
+// value still matches nothing rather than being quietly agreed with.
+const fieldMatches = (value, want) =>
+  want && typeof want === 'object' && Array.isArray(want.$in) ? want.$in.includes(value) : value === want;
+const fieldsMatch = (row, filter) => Object.entries(filter).every(([k, v]) => fieldMatches(row[k], v));
 const modelOver = (rows) => ({
   findOne: (filter) => query(rows.find((r) => fieldsMatch(r, filter)) ?? null),
   find: (filter = {}) => query(rows.filter((r) => fieldsMatch(r, filter))),

@@ -25,8 +25,35 @@ import { validateRule, normaliseHost, normalisePath } from '@/lib/redirects/redi
 // ADDED beside the statement above rather than folded into it — the standing
 // rule in this repo.
 import { searchTermPattern } from '@/lib/searchTerm';
+import { revalidationPaths } from '@/lib/redirects/redirectRules';
 
 const ADMIN_PATH = '/admin/redirects';
+
+/**
+ * Drop the cached answer for each rule source — THE PUBLIC SIDE OF A RULE
+ * CHANGE.
+ *
+ * `/articles/[slug]` and `/masterclass/[slug]` are ISR: the 404 (or the
+ * redirect) a path got is cached with the page for an hour. Without this, a
+ * rule created for a cached 404 would not fire until the cache expired, and a
+ * deleted or disabled rule would keep redirecting. Every spelling of the path
+ * is revalidated (see revalidationPaths), and an edit passes BOTH the old
+ * source and the new one, so neither keeps a stale answer.
+ *
+ * Host-blind on purpose: Next's cache is keyed by path, not host. A failed
+ * revalidate never fails the save that has already been written.
+ */
+function revalidateRuleSources(...sources) {
+  const paths = new Set();
+  for (const s of sources) for (const p of revalidationPaths(s)) paths.add(p);
+  for (const p of paths) {
+    try {
+      revalidatePath(p);
+    } catch (err) {
+      console.warn('[redirects] revalidate failed for', p, err?.message ?? err);
+    }
+  }
+}
 
 /** How many rows either table shows per page. */
 const PAGE_SIZE = 50;
@@ -151,6 +178,8 @@ export async function saveRedirectRule(input = {}) {
     }
 
     revalidatePath(ADMIN_PATH);
+    // The new source, and on an edit the old one too (covers enable/disable).
+    revalidateRuleSources(doc?.source, before?.source);
 
     recordAdminActionAfter({
       menu: 'redirects',
@@ -182,6 +211,7 @@ export async function deleteRedirectRule(id) {
   if (!removed) return { ok: false, error: 'ไม่พบกฎที่ต้องการลบ' };
 
   revalidatePath(ADMIN_PATH);
+  revalidateRuleSources(removed.source);
 
   recordAdminActionAfter({
     menu: 'redirects',
@@ -266,6 +296,9 @@ export async function createRuleFromHit({ hitId, destination } = {}) {
 
   await NotFoundHit.updateOne({ _id: hit._id }, { $set: { resolvedAt: new Date() } });
   revalidatePath(ADMIN_PATH);
+  // saveRedirectRule already revalidated the new rule's source; the hit's own
+  // path is named here as well, in the spelling the 404 log recorded it.
+  revalidateRuleSources(hit.path);
 
   // NOT a second audit row: saveRedirectRule already recorded the create, and
   // marking the worklist row resolved is bookkeeping about that same act.
