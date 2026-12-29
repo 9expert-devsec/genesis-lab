@@ -82,6 +82,80 @@ export function normaliseDestination(value) {
   return `${base}${query}${hash}`.slice(0, MAX_PATH_LENGTH);
 }
 
+/**
+ * ── THAI (AND ANY NON-ASCII) PATHS HAVE TWO SPELLINGS ─────────────────────
+ * The router hands a route its path percent-encoded (`/articles/%e0%b8%aa`),
+ * which is also how the 404 log stores it; an admin who types the source into
+ * the panel types it readable (`/articles/ส`). Both are the same URL, and rows
+ * of both spellings already exist, so neither can be declared "the" form
+ * without a migration. Matching is done on a KEY instead: the path decoded,
+ * then normalised. Reserved escapes (`%2f`, `%3f`, `%23`) stay escaped,
+ * because decodeURI leaves them alone — decoding `%2f` to `/` would make a
+ * different path.
+ */
+function decodePathSafe(value) {
+  try {
+    return decodeURI(value);
+  } catch {
+    // A malformed escape: compare it as written. It can still match a rule
+    // that stores the same malformed text.
+    return value;
+  }
+}
+
+/** The comparison key for a source path — one value for both spellings. */
+export function sourceKey(value) {
+  return normalisePath(decodePathSafe(normalisePath(value)));
+}
+
+/**
+ * The stored spellings a request path could match: as given, readable, and
+ * lower-case encoded (normalisePath lower-cases, so a stored encoded source
+ * reads `%e0`). The rule lookup asks for all of them; matchRedirect then
+ * decides on the key.
+ */
+export function sourceVariants(path) {
+  const key = sourceKey(path);
+  return [...new Set([normalisePath(path), key, normalisePath(encodeLocation(key))].filter(Boolean))];
+}
+
+/**
+ * The paths to revalidate when a rule for `source` changes. Next tags a
+ * cached page with its pathname exactly as requested, and a browser asks for a
+ * Thai path with UPPER-case escapes, so that spelling is included alongside
+ * the stored one and the readable one.
+ */
+export function revalidationPaths(source) {
+  const key = sourceKey(source);
+  if (!key) return [];
+  return [...new Set([normalisePath(source), key, encodeLocation(key)].filter(Boolean))];
+}
+
+/**
+ * Characters a `Location` header cannot carry as-is: anything outside
+ * printable ASCII (Node refuses the header outright — ERR_INVALID_CHAR — so a
+ * Thai destination was a 500), a `%` that does not start an escape, and the
+ * few printable characters a URL must not contain raw. Everything else,
+ * including `/ ? # & =` and existing `%XX` escapes, is kept: an already
+ * encoded destination is not encoded twice, and the query and hash survive.
+ */
+const NEEDS_ENCODING = /%(?![0-9A-Fa-f]{2})|[^\x21-\x7E]|["<>\\^`{|}]/gu;
+
+/**
+ * A destination made safe to send — THE ONE PLACE it happens. matchRedirect
+ * returns its result already encoded, so every caller (the catch-all, the ISR
+ * detail routes, /tags) sends the same bytes.
+ */
+export function encodeLocation(value) {
+  return String(value ?? '').replace(NEEDS_ENCODING, (ch) => {
+    try {
+      return encodeURIComponent(ch);
+    } catch {
+      return ''; // a lone surrogate has no encoding; it was never a real URL
+    }
+  });
+}
+
 /** Is this path inside the admin surface? Checked on the normalised form. */
 export function isAdminPath(path) {
   const p = normalisePath(path);
@@ -192,11 +266,14 @@ export function matchRedirect({ host, path, rules } = {}) {
   const h = normaliseHost(host);
   const p = normalisePath(path);
   if (!h || !p) return null;
+  // Compared on the key, so a readable and an encoded spelling of one Thai
+  // path match each other — see sourceKey.
+  const key = sourceKey(p);
 
   for (const rule of rules ?? []) {
     if (rule?.isActive === false) continue;
     if (normaliseHost(rule?.host) !== h) continue;
-    if (normalisePath(rule?.source) !== p) continue;
+    if (sourceKey(rule?.source) !== key) continue;
 
     /**
      * A stored row is still checked before it is obeyed. The validator runs at
@@ -221,9 +298,12 @@ export function matchRedirect({ host, path, rules } = {}) {
     const destination = normaliseDestination(rule?.destination);
     if (!isInternalDestination(destination)) continue;
     if (isAdminPath(destination)) continue;
-    if (normalisePath(destination) === p) continue;
+    if (sourceKey(destination) === key) continue;
 
-    return { destination, permanent: rule?.permanent !== false };
+    // Encoded LAST, after every guard has run on the raw and normalised value.
+    const location = encodeLocation(destination);
+    if (!isInternalDestination(location)) continue;
+    return { destination: location, permanent: rule?.permanent !== false };
   }
   return null;
 }
