@@ -112,7 +112,7 @@ export function MasterclassCard({ course }) {
               is the `ยังไม่เปิดรับสมัคร` branch at the bottom of this file. */}
           {firstBatch && (
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3">
                 <span className="text-[28px] font-bold text-[#1d64f2]">
                   {firstBatch.effective_price?.toLocaleString("th-TH")} บาท
                 </span>
@@ -141,7 +141,7 @@ export function MasterclassCard({ course }) {
                 </p>
                 <CountdownTimer
                   deadline={firstBatch.early_bird_deadline}
-                  className="justify-center"
+                  className="justify-center lg:gap-2 lg:[&>div]:min-w-[40px] lg:[&>div]:px-0"
                 />
               </div>
             )}

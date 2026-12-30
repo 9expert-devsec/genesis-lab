@@ -4,6 +4,7 @@ import { ChevronRight, UserRound } from 'lucide-react';
 import { resolveInstructorPrograms } from '@/lib/instructors/instructorPrograms';
 import { photoCropValues } from '@/lib/instructors/photoCrop';
 import InstructorPhotoPanel from '@/components/about/InstructorPhotoPanel';
+import { VISIBILITY, MASTERCLASS_ONLY_LABEL, visibilityOf } from '@/lib/instructors/instructorVisibility';
 
 /**
  * The /admin/instructors card grid. Its own module, without the server actions
@@ -13,11 +14,18 @@ import InstructorPhotoPanel from '@/components/about/InstructorPhotoPanel';
  * without a photo) used to fill the page as big empty cards. They stay
  * reachable in a collapsed native <details> — keyboard-operable with no script
  * — with the same cards at reduced emphasis and the same Inactive badge.
+ *
+ * MASTERCLASS-ONLY guest instructors (is_active false, masterclass_only true)
+ * get their own group between the two, at full emphasis with a badge: they are
+ * in use, just not on /about-us, so they must not sit under Inactive's
+ * "ไม่แสดงบนหน้าเว็บ". The state comes from instructorVisibility.js, the same
+ * helper the modal and the save action use.
  */
 export function InstructorGroups({ instructors, programs = [], busyId = null, onEdit, onDelete }) {
-  // Same rule as the modal's checkbox (the schema defaults it to true).
-  const active = instructors.filter((i) => i.is_active !== false);
-  const inactive = instructors.filter((i) => i.is_active === false);
+  // Same rule as the modal (visibilityOf; the schema defaults is_active to true).
+  const active = instructors.filter((i) => visibilityOf(i) === VISIBILITY.ALL);
+  const masterclassOnly = instructors.filter((i) => visibilityOf(i) === VISIBILITY.MASTERCLASS);
+  const inactive = instructors.filter((i) => visibilityOf(i) === VISIBILITY.HIDDEN);
   return (
     <>
       {active.length > 0 && (
@@ -28,6 +36,21 @@ export function InstructorGroups({ instructors, programs = [], busyId = null, on
           onEdit={onEdit}
           onDelete={onDelete}
         />
+      )}
+
+      {masterclassOnly.length > 0 && (
+        <section data-masterclass-group="" className="space-y-3">
+          <h2 className="text-sm font-semibold text-9e-navy dark:text-white">
+            {MASTERCLASS_ONLY_LABEL} ({masterclassOnly.length})
+          </h2>
+          <InstructorGrid
+            instructors={masterclassOnly}
+            programs={programs}
+            busyId={busyId}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        </section>
       )}
 
       {inactive.length > 0 && (
@@ -112,9 +135,14 @@ function InstructorCard({ instructor: i, programs, busy, onEdit, onDelete, dimme
             <span className="sr-only">ไม่มีรูป</span>
           </div>
         )}
-        {i.is_active === false && (
+        {visibilityOf(i) === VISIBILITY.HIDDEN && (
           <span className="absolute right-5 top-5 z-10 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-700">
             Inactive
+          </span>
+        )}
+        {visibilityOf(i) === VISIBILITY.MASTERCLASS && (
+          <span data-masterclass-badge="" className="absolute right-5 top-5 z-10 rounded-full bg-9e-ice px-2 py-0.5 text-[10px] font-semibold text-9e-navy">
+            {MASTERCLASS_ONLY_LABEL}
           </span>
         )}
       </div>

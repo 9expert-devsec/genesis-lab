@@ -19,7 +19,8 @@
  *   programs[]       ↔ programs[]
  * `specialties[]` lives only in Genesis Mongo — MSDB has no such
  * field, so we never send it upstream. Same for the card photo crop
- * (`photo_scale`, `photo_offset_y`, `photo_offset_x`).
+ * (`photo_scale`, `photo_offset_y`, `photo_offset_x`) and for
+ * `masterclass_only` (see src/lib/instructors/instructorVisibility.js).
  */
 
 import { revalidatePath } from 'next/cache';
@@ -38,6 +39,7 @@ import {
 } from '@/lib/instructors/instructorPrograms';
 import { normalizeSpecialties } from '@/lib/instructors/instructorSpecialties';
 import { parsePhotoCrop } from '@/lib/instructors/photoCrop';
+import { VISIBILITY_FIELD, visibilityFields } from '@/lib/instructors/instructorVisibility';
 
 const ADMIN_PATH = '/admin/instructors';
 // The About page renders the instructor cards (and their program icons).
@@ -122,7 +124,17 @@ async function readFormAndUpload(formData, current) {
   const specialtiesResult = normalizeSpecialties(toStrArr(getAll('specialties')));
   if (!specialtiesResult.ok) return { error: specialtiesResult.error };
   const { specialties } = specialtiesResult;
-  const is_active   = toBool(get('is_active'));
+  // Visibility: the modal's radio group sends one of three states, validated
+  // here and stored as both fields. A submission without it (an older client,
+  // a script) sets is_active from the checkbox as before and leaves the
+  // stored masterclass_only untouched — it is simply not in the $set.
+  let visibility;
+  if (formData.has(VISIBILITY_FIELD)) {
+    visibility = visibilityFields(get(VISIBILITY_FIELD));
+    if (!visibility) return { error: 'ค่าการแสดงผลไม่ถูกต้อง' };
+  } else {
+    visibility = { is_active: toBool(get('is_active')) };
+  }
 
   const programsResult = await resolveProgramsForSave(formData, current);
   if (!programsResult.ok) return { error: programsResult.error };
@@ -186,7 +198,7 @@ async function readFormAndUpload(formData, current) {
     image_public_id: photo_public_id,
     specialties,
     programs,
-    is_active,
+    ...visibility,
     photo_scale,
     photo_offset_y,
     photo_offset_x,
