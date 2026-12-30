@@ -28,6 +28,11 @@ const InstructorSchema = new mongoose.Schema(
     photo_offset_x:  { type: Number, default: null, min: -30, max: 30 },
     display_order:   { type: Number, default: 0 },
     is_active:       { type: Boolean, default: true },
+    // Genesis-local, never sent to MSDB and never written by the sync or the
+    // webhook. true + is_active:false = a guest instructor pickable in the
+    // Masterclass course form only; every other reader filters on is_active
+    // and so never sees them. See src/lib/instructors/instructorVisibility.js.
+    masterclass_only: { type: Boolean, default: false },
     synced_at:       { type: Date, default: null },
   },
   { timestamps: true, collection: 'instructors' }

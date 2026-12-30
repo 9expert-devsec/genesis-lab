@@ -13,6 +13,11 @@ import { MAX_SPECIALTIES, MAX_SPECIALTY_LENGTH } from '@/lib/instructors/instruc
 import { PHOTO_SCALE, PHOTO_OFFSET_Y, PHOTO_OFFSET_X, photoCropValues } from '@/lib/instructors/photoCrop';
 import InstructorPhotoPanel from '@/components/about/InstructorPhotoPanel';
 import { InstructorGroups } from './InstructorCards';
+import {
+  VISIBILITY_FIELD,
+  VISIBILITY_OPTIONS,
+  visibilityOf,
+} from '@/lib/instructors/instructorVisibility';
 
 export function InstructorsAdminClient({ instructors, programs = [], programsUnavailable = false }) {
   const router = useRouter();
@@ -133,7 +138,9 @@ function InstructorModal({ instructor, programs, programsUnavailable, onClose, o
   const [imagePreview, setImagePreview] = useState(instructor?.image_url ?? '');
   const [specialties, setSpecialties] = useState(instructor?.specialties ?? []);
   const [tagInput, setTagInput]       = useState('');
-  const [isActive, setIsActive]       = useState(instructor?.is_active !== false);
+  // Three states over is_active + masterclass_only. A new instructor starts on
+  // "shown everywhere", as the old checkbox did (visibilityOf(null) = ALL).
+  const [visibility, setVisibility]   = useState(() => visibilityOf(instructor ?? null));
   // MSDB program _ids in selection order, starting from what MSDB holds (the
   // page resolved it). Always sent back on save — see appendProgramsToForm.
   const [programIds, setProgramIds]   = useState(instructor?.programs ?? []);
@@ -173,7 +180,7 @@ function InstructorModal({ instructor, programs, programsUnavailable, onClose, o
     fd.set('photo_scale', String(crop.scale));
     fd.set('photo_offset_y', String(crop.offsetY));
     fd.set('photo_offset_x', String(crop.offsetX));
-    if (isActive) fd.set('is_active', 'on');
+    fd.set(VISIBILITY_FIELD, visibility);
 
     startTransition(async () => {
       const res = isEdit
@@ -315,15 +322,27 @@ function InstructorModal({ instructor, programs, programsUnavailable, onClose, o
             onChange={setProgramIds}
           />
 
-          <label className="flex items-center gap-2 text-sm text-9e-navy dark:text-white">
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4"
-            />
-            เผยแพร่ (Active)
-          </label>
+          <fieldset data-visibility-group="" className="space-y-1.5">
+            <legend className="mb-1 text-sm font-medium text-9e-navy dark:text-white">การแสดงผล</legend>
+            {VISIBILITY_OPTIONS.map((opt) => (
+              <label key={opt.value} className="flex items-start gap-2 text-sm text-9e-navy dark:text-white">
+                <input
+                  type="radio"
+                  name={VISIBILITY_FIELD}
+                  value={opt.value}
+                  checked={visibility === opt.value}
+                  onChange={() => setVisibility(opt.value)}
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>
+                  {opt.label}
+                  {opt.hint && (
+                    <span className="block text-xs text-9e-slate-dp-50 dark:text-[#94a3b8]">{opt.hint}</span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </fieldset>
 
           <div className="sticky bottom-0 -mx-6 flex justify-end gap-2 border-t border-[var(--surface-border)] bg-white px-6 py-3 dark:bg-[#111d2c]">
             <button

@@ -23,6 +23,7 @@ import { ImageUploadField } from '@/components/admin/ImageUploadField';
 // free-text URL box and the POST /api/admin/upload call it replaces are gone.
 import { MasterclassOutlineUpload } from '@/components/admin/MasterclassOutlineUpload';
 import { BulletTextarea } from '@/components/admin/BulletTextarea';
+import { VISIBILITY, MASTERCLASS_ONLY_LABEL, visibilityOf } from '@/lib/instructors/instructorVisibility';
 
 const inputCls =
   'mt-1 w-full rounded-9e-md border border-[var(--surface-border)] bg-white px-3 py-2 text-sm text-9e-navy focus:outline-none focus:ring-1 focus:ring-9e-action dark:bg-[#0D1B2A] dark:text-white';
@@ -1000,7 +1001,15 @@ export function MasterclassCourseFormClient({ course }) {
                       />
                     )}
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-9e-navy dark:text-white">{inst.name}</p>
+                      <p className="text-sm font-medium text-9e-navy dark:text-white">
+                        {inst.name}
+                        {/* A guest instructor: pickable here, hidden from /about-us. */}
+                        {visibilityOf(inst) === VISIBILITY.MASTERCLASS && (
+                          <span data-masterclass-badge="" className="ml-2 rounded-full bg-9e-ice px-2 py-0.5 text-[10px] font-semibold text-9e-navy align-middle">
+                            {MASTERCLASS_ONLY_LABEL}
+                          </span>
+                        )}
+                      </p>
                       {inst.title && (
                         <p className="text-xs text-gray-400">{inst.title}</p>
                       )}

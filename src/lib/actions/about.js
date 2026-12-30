@@ -147,6 +147,9 @@ export async function updateInstructor(id, formData) {
   const activeRaw = get('is_active');
   if (activeRaw !== null && activeRaw !== undefined) {
     update.is_active = activeRaw === 'true' || activeRaw === 'on' || activeRaw === true;
+    // Turning ON means "shown everywhere", which is not Masterclass-only.
+    // Turning off changes nothing else. See instructorVisibility.js.
+    if (update.is_active) update.masterclass_only = false;
   }
 
   const doc = await Instructor.findByIdAndUpdate(id, update, { new: true });
@@ -198,7 +201,10 @@ export async function toggleInstructorActive(id, value) {
   await dbConnect();
 
   if (!id) return { ok: false, error: 'Missing id' };
-  await Instructor.findByIdAndUpdate(id, { is_active: Boolean(value) });
+  // On also clears masterclass_only (shown everywhere is not Masterclass-only);
+  // off changes nothing else. See instructorVisibility.js.
+  const on = Boolean(value);
+  await Instructor.findByIdAndUpdate(id, on ? { is_active: true, masterclass_only: false } : { is_active: false });
 
   revalidatePath(PUBLIC_PATH);
   revalidatePath(ADMIN_PATH);
